@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   Palette,
@@ -15,12 +15,12 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
-  Upload,
   ChevronLeft,
   ChevronRight,
   Sparkles,
 } from "lucide-react";
 import { useAdminStore, DEFAULT_HERO_SLIDES, HeroSlide } from "@/lib/store/adminStore";
+import ImageUploader from "@/components/admin/ImageUploader";
 
 export default function AdminPageBuilderPage() {
   const { settings, updateSettings } = useAdminStore();
@@ -34,8 +34,6 @@ export default function AdminPageBuilderPage() {
   const [storyPhilosophy, setStoryPhilosophy] = useState(settings.storyPhilosophy);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [uploadTargetSlideId, setUploadTargetSlideId] = useState<string | null>(null);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,40 +92,10 @@ export default function AdminPageBuilderPage() {
     setActivePreviewSlide(targetIdx);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, slideId?: string) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (loadEvent) => {
-      const dataUrl = loadEvent.target?.result as string;
-      if (slideId) {
-        handleUpdateSlide(slideId, { image: dataUrl });
-      } else if (uploadTargetSlideId) {
-        handleUpdateSlide(uploadTargetSlideId, { image: dataUrl });
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const triggerUploadForSlide = (slideId: string) => {
-    setUploadTargetSlideId(slideId);
-    fileInputRef.current?.click();
-  };
-
   const currentPreviewSlide = slides[activePreviewSlide % slides.length] || slides[0];
 
   return (
     <div className="space-y-8">
-      {/* Hidden file input for uploading custom hero photos */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => handleFileUpload(e)}
-      />
-
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-baseline justify-between gap-4 pb-6 border-b border-[#4A0612]/10">
         <div>
@@ -280,26 +248,11 @@ export default function AdminPageBuilderPage() {
                   {editingSlideId === slide.id && (
                     <div className="pt-3 border-t border-[#4A0612]/10 space-y-3 font-sans text-xs">
                       <div>
-                        <label className="block font-medium text-[#1E1A1A] mb-1">
-                          Slide Photo (Upload from Computer or enter Image URL)
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={slide.image}
-                            onChange={(e) => handleUpdateSlide(slide.id, { image: e.target.value })}
-                            placeholder="/images/hero-1.jpg or https://..."
-                            className="flex-1 px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs focus:outline-none focus:border-[#6B1F2E]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => triggerUploadForSlide(slide.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#4A0612]/10 hover:bg-[#4A0612]/20 text-[#4A0612] text-xs font-medium rounded-sm transition-colors cursor-pointer"
-                          >
-                            <Upload className="w-3.5 h-3.5" />
-                            <span>Upload Photo</span>
-                          </button>
-                        </div>
+                        <ImageUploader
+                          label="Slide photo"
+                          value={slide.image}
+                          onChange={(next) => handleUpdateSlide(slide.id, { image: String(next) })}
+                        />
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

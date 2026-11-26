@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, Suspense, useCallback, Fragment } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Plus,
@@ -16,10 +16,14 @@ import {
   RotateCcw,
   Sparkles,
   CheckCircle2,
+  Archive,
+  ArchiveRestore,
+  ArrowUpDown,
 } from "lucide-react";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { formatPrice, slugify } from "@/lib/utils";
 import type { PlaceholderProduct } from "@/lib/placeholder-data";
+import ImageUploader from "@/components/admin/ImageUploader";
 
 function AdminProductsContent() {
   const searchParams = useSearchParams();
@@ -29,11 +33,49 @@ function AdminProductsContent() {
     addProduct,
     updateProduct,
     deleteProduct,
+    archiveProduct,
+    unarchiveProduct,
+    restoreProduct,
+    permanentDeleteProduct,
     deleteAllPlaceholders,
     restoreDefaultVariety,
   } = useAdminStore();
 
   const [toastMsg, setToastMsg] = useState("");
+  const [viewMode, setViewMode] = useState<"catalog" | "archived" | "trash">("catalog");
+  const [archivedProducts, setArchivedProducts] = useState<PlaceholderProduct[]>([]);
+  const [trashProducts, setTrashProducts] = useState<PlaceholderProduct[]>([]);
+  const [sortBy, setSortBy] = useState<
+    "category" | "name" | "sku" | "price_asc" | "price_desc" | "stock_asc"
+  >("category");
+
+  const loadArchived = useCallback(async () => {
+    try {
+      const res = await fetch("/api/products?archived=true");
+      if (res.ok) {
+        const data = await res.json();
+        setArchivedProducts(Array.isArray(data.products) ? data.products : []);
+      }
+    } catch {}
+  }, []);
+
+  const loadTrash = useCallback(async () => {
+    try {
+      const res = await fetch("/api/products?trash=true");
+      if (res.ok) {
+        const data = await res.json();
+        setTrashProducts(Array.isArray(data.products) ? data.products : []);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    // This fetch hydrates archived and trash views after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadArchived();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadTrash();
+  }, [loadArchived, loadTrash]);
 
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -65,6 +107,9 @@ function AdminProductsContent() {
     subcategorySlug: "chandbalis",
     price: 1999,
     compareAtPrice: 2499,
+    costPrice: 850,
+    packagingCost: 65,
+    lowStockThreshold: 3,
     stock: 5,
     sku: "ALB-NEW-01",
     description: "",
@@ -72,10 +117,14 @@ function AdminProductsContent() {
     shippingInfo: "Dispatches within 24-48 hours from Delhi.",
     primaryImage: "/images/product-1-a.jpg",
     secondaryImage: "/images/product-1-b.jpg",
+    images: ["/images/product-1-a.jpg", "/images/product-1-b.jpg"] as string[],
+    primaryAlt: "",
+    secondaryAlt: "",
     videoUrl: "",
     badges: ["new_arrival"] as ("best_seller" | "new_arrival" | "sale")[],
     outfitPairings: ["Saree", "Kurta Set"],
   });
+  const [previewImageIdx, setPreviewImageIdx] = useState(0);
 
   const handleOpenAdd = (defaultCat?: string, defaultSub?: string) => {
     setEditingProduct(null);
@@ -110,6 +159,9 @@ function AdminProductsContent() {
       subcategorySlug: chosenSubSlug,
       price: 1999,
       compareAtPrice: 2499,
+      costPrice: 850,
+      packagingCost: 65,
+      lowStockThreshold: 3,
       stock: 6,
       sku: `ALB-${Date.now().toString().slice(-4)}`,
       description: `Handcrafted artisanal ${chosenSubName || "jewellery"} piece designed in Delhi with intricate royal motifs.`,
@@ -117,10 +169,14 @@ function AdminProductsContent() {
       shippingInfo: "Dispatches within 24-48 hours from Delhi.",
       primaryImage: "/images/product-4-a.jpg",
       secondaryImage: "/images/product-1-b.jpg",
+      images: ["/images/product-4-a.jpg", "/images/product-1-b.jpg"],
+      primaryAlt: "",
+      secondaryAlt: "",
       videoUrl: "",
       badges: ["new_arrival"],
       outfitPairings: ["Festive Kurta", "Saree", "Sharara"],
     });
+    setPreviewImageIdx(0);
     setModalOpen(true);
   };
 
@@ -130,15 +186,19 @@ function AdminProductsContent() {
     const sub = searchParams.get("subcategory");
     const isNew = searchParams.get("new") === "true";
 
-    if (cat && cat !== "all") {
-      setSelectedCategory(cat);
-    }
-    if (sub && sub !== "all") {
-      setSelectedSubcategory(sub);
-    }
-    if (isNew) {
-      handleOpenAdd(cat || undefined, sub || undefined);
-    }
+    const timer = setTimeout(() => {
+      if (cat && cat !== "all") {
+        setSelectedCategory(cat);
+      }
+      if (sub && sub !== "all") {
+        setSelectedSubcategory(sub);
+      }
+      if (isNew) {
+        handleOpenAdd(cat || undefined, sub || undefined);
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [searchParams]);
 
   const handleOpenEdit = (p: PlaceholderProduct) => {
@@ -153,6 +213,9 @@ function AdminProductsContent() {
       subcategorySlug: p.subcategorySlug || "",
       price: p.price / 100,
       compareAtPrice: p.compareAtPrice ? p.compareAtPrice / 100 : 0,
+      costPrice: p.costPrice ? p.costPrice / 100 : 0,
+      packagingCost: p.packagingCost ? p.packagingCost / 100 : 0,
+      lowStockThreshold: p.lowStockThreshold ?? 3,
       stock: p.stock,
       sku: p.sku,
       description: p.description,
@@ -160,10 +223,17 @@ function AdminProductsContent() {
       shippingInfo: p.shippingInfo,
       primaryImage: p.primaryImage,
       secondaryImage: p.secondaryImage,
+      images:
+        p.images && p.images.length > 0
+          ? p.images
+          : Array.from(new Set([p.primaryImage, p.secondaryImage].filter(Boolean))),
+      primaryAlt: "",
+      secondaryAlt: "",
       videoUrl: p.videoUrl || "",
       badges: p.badges,
       outfitPairings: p.outfitPairings,
     });
+    setPreviewImageIdx(0);
     setModalOpen(true);
   };
 
@@ -201,6 +271,11 @@ function AdminProductsContent() {
     const compareAtInPaise = formData.compareAtPrice ? Math.round(Number(formData.compareAtPrice) * 100) : null;
     const autoSlug = formData.slug ? slugify(formData.slug) : slugify(formData.name);
 
+    const cleanImages = formData.images.filter(Boolean);
+    const primaryImg = cleanImages[0] || formData.primaryImage || "/images/product-1-a.jpg";
+    const secondaryImg = cleanImages[1] || formData.secondaryImage || primaryImg;
+    const finalImages = cleanImages.length > 0 ? cleanImages : Array.from(new Set([primaryImg, secondaryImg].filter(Boolean)));
+
     if (editingProduct) {
       updateProduct(editingProduct.id, {
         name: formData.name,
@@ -211,17 +286,52 @@ function AdminProductsContent() {
         subcategorySlug: formData.subcategory ? slugify(formData.subcategory) : undefined,
         price: priceInPaise,
         compareAtPrice: compareAtInPaise,
+        costPrice: Math.max(0, Math.round(Number(formData.costPrice || 0) * 100)),
+        packagingCost: Math.max(0, Math.round(Number(formData.packagingCost || 0) * 100)),
+        lowStockThreshold: Math.max(0, Math.round(Number(formData.lowStockThreshold ?? 3))),
         stock: Number(formData.stock),
         sku: formData.sku,
         description: formData.description,
         materialsCare: formData.materialsCare,
         shippingInfo: formData.shippingInfo,
-        primaryImage: formData.primaryImage,
-        secondaryImage: formData.secondaryImage,
+        primaryImage: primaryImg,
+        secondaryImage: secondaryImg,
+        images: finalImages,
         videoUrl: formData.videoUrl || undefined,
         badges: formData.badges,
         outfitPairings: formData.outfitPairings,
+        status: editingProduct.status || "published",
       });
+      if (editingProduct.status === "archived") {
+        setArchivedProducts((prev) =>
+          prev.map((item) =>
+            item.id === editingProduct.id
+              ? {
+                  ...item,
+                  name: formData.name,
+                  slug: autoSlug,
+                  category: formData.category,
+                  categorySlug: slugify(formData.category),
+                  subcategory: formData.subcategory || undefined,
+                  subcategorySlug: formData.subcategory ? slugify(formData.subcategory) : undefined,
+                  price: priceInPaise,
+                  compareAtPrice: compareAtInPaise,
+                  stock: Number(formData.stock),
+                  sku: formData.sku,
+                  description: formData.description,
+                  materialsCare: formData.materialsCare,
+                  shippingInfo: formData.shippingInfo,
+                  primaryImage: primaryImg,
+                  secondaryImage: secondaryImg,
+                  images: finalImages,
+                  videoUrl: formData.videoUrl || undefined,
+                  badges: formData.badges,
+                  outfitPairings: formData.outfitPairings,
+                }
+              : item
+          )
+        );
+      }
     } else {
       addProduct({
         name: formData.name,
@@ -232,13 +342,17 @@ function AdminProductsContent() {
         subcategorySlug: formData.subcategory ? slugify(formData.subcategory) : undefined,
         price: priceInPaise,
         compareAtPrice: compareAtInPaise,
+        costPrice: Math.max(0, Math.round(Number(formData.costPrice || 0) * 100)),
+        packagingCost: Math.max(0, Math.round(Number(formData.packagingCost || 0) * 100)),
+        lowStockThreshold: Math.max(0, Math.round(Number(formData.lowStockThreshold ?? 3))),
         stock: Number(formData.stock),
         sku: formData.sku,
         description: formData.description,
         materialsCare: formData.materialsCare,
         shippingInfo: formData.shippingInfo,
-        primaryImage: formData.primaryImage,
-        secondaryImage: formData.secondaryImage,
+        primaryImage: primaryImg,
+        secondaryImage: secondaryImg,
+        images: finalImages,
         videoUrl: formData.videoUrl || undefined,
         badges: formData.badges,
         outfitPairings: formData.outfitPairings,
@@ -249,18 +363,49 @@ function AdminProductsContent() {
     setModalOpen(false);
   };
 
-  // Filter products by search, category, and subcategory
-  const filteredProducts = products.filter((p) => {
-    const matchesSearch =
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.sku.toLowerCase().includes(search.toLowerCase()) ||
-      (p.subcategory && p.subcategory.toLowerCase().includes(search.toLowerCase()));
-    const matchesCategory =
-      selectedCategory === "all" || p.categorySlug === selectedCategory;
-    const matchesSubcategory =
-      selectedSubcategory === "all" || p.subcategorySlug === selectedSubcategory;
-    return matchesSearch && matchesCategory && matchesSubcategory;
-  });
+  // Filter and sort products
+  const sourceProducts =
+    viewMode === "trash"
+      ? trashProducts
+      : viewMode === "archived"
+      ? archivedProducts
+      : products;
+
+  const filteredProducts = sourceProducts
+    .filter((p) => {
+      const matchesSearch =
+        p.name.toLowerCase().includes(search.toLowerCase()) ||
+        p.sku.toLowerCase().includes(search.toLowerCase()) ||
+        (p.subcategory && p.subcategory.toLowerCase().includes(search.toLowerCase()));
+      const matchesCategory =
+        selectedCategory === "all" || p.categorySlug === selectedCategory;
+      const matchesSubcategory =
+        selectedSubcategory === "all" || p.subcategorySlug === selectedSubcategory;
+      return matchesSearch && matchesCategory && matchesSubcategory;
+    })
+    .sort((a, b) => {
+      switch (sortBy) {
+        case "category": {
+          const catCmp = (a.category || "").localeCompare(b.category || "");
+          if (catCmp !== 0) return catCmp;
+          const subCmp = (a.subcategory || "").localeCompare(b.subcategory || "");
+          if (subCmp !== 0) return subCmp;
+          return a.name.localeCompare(b.name);
+        }
+        case "name":
+          return a.name.localeCompare(b.name);
+        case "sku":
+          return (a.sku || "").localeCompare(b.sku || "");
+        case "price_asc":
+          return a.price - b.price;
+        case "price_desc":
+          return b.price - a.price;
+        case "stock_asc":
+          return a.stock - b.stock;
+        default:
+          return 0;
+      }
+    });
 
   return (
     <div className="space-y-6">
@@ -307,6 +452,47 @@ function AdminProductsContent() {
         </div>
       </div>
 
+      {/* View Mode Tabs (Active vs Archived vs Trash) */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#4A0612]/10 pb-3">
+        <button
+          onClick={() => setViewMode("catalog")}
+          className={`px-3 py-1.5 rounded-xs text-xs font-sans font-medium transition-colors ${
+            viewMode === "catalog"
+              ? "bg-[#4A0612] text-[#FCEDEA]"
+              : "text-[#1E1A1A]/60 hover:text-[#1E1A1A] hover:bg-[#FBF6EE]"
+          }`}
+        >
+          Active Designs ({products.length})
+        </button>
+        <button
+          onClick={() => {
+            setViewMode("archived");
+            loadArchived();
+          }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xs text-xs font-sans font-medium transition-colors ${
+            viewMode === "archived"
+              ? "bg-amber-800 text-white"
+              : "text-amber-800/80 hover:text-amber-900 hover:bg-amber-50"
+          }`}
+        >
+          <Archive className="w-3.5 h-3.5" />
+          <span>Archived ({archivedProducts.length})</span>
+        </button>
+        <button
+          onClick={() => {
+            setViewMode("trash");
+            loadTrash();
+          }}
+          className={`px-3 py-1.5 rounded-xs text-xs font-sans font-medium transition-colors ${
+            viewMode === "trash"
+              ? "bg-red-800 text-white"
+              : "text-red-700/70 hover:text-red-800 hover:bg-red-50"
+          }`}
+        >
+          Trash ({trashProducts.length})
+        </button>
+      </div>
+
       {/* Search & Filter Toolbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-sm border border-[#4A0612]/10">
         <div className="relative w-full sm:w-72">
@@ -321,6 +507,23 @@ function AdminProductsContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-1.5 px-2.5 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/15 rounded-sm text-xs font-sans text-[#1E1A1A]">
+            <ArrowUpDown className="w-3.5 h-3.5 text-[#6B1F2E]" />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              aria-label="Arrange products by"
+              className="bg-transparent text-xs font-sans text-[#1E1A1A] focus:outline-none cursor-pointer"
+            >
+              <option value="category">Arrange: By Category</option>
+              <option value="name">Arrange: Name (A–Z)</option>
+              <option value="sku">Arrange: SKU</option>
+              <option value="price_asc">Arrange: Price (Low → High)</option>
+              <option value="price_desc">Arrange: Price (High → Low)</option>
+              <option value="stock_asc">Arrange: Stock (Low → High)</option>
+            </select>
+          </div>
+
           <select
             value={selectedCategory}
             onChange={(e) => {
@@ -497,16 +700,49 @@ function AdminProductsContent() {
                     <Edit2 className="w-3.5 h-3.5" />
                     <span>Edit</span>
                   </button>
-                  <button
-                    onClick={() => handleDuplicate(p)}
-                    aria-label="Duplicate design"
-                    className="touch-target p-2 text-[#1E1A1A]/60 hover:text-[#1E1A1A]"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </button>
+                  {viewMode === "archived" ? (
+                    <button
+                      onClick={async () => {
+                        await unarchiveProduct(p.id);
+                        setArchivedProducts((prev) => prev.filter((item) => item.id !== p.id));
+                        setToastMsg(`"${p.name}" is now visible on the website.`);
+                        setTimeout(() => setToastMsg(""), 3000);
+                      }}
+                      className="touch-target px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-medium rounded-xs flex items-center gap-1"
+                    >
+                      <ArchiveRestore className="w-3.5 h-3.5" />
+                      <span>Restore</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => handleDuplicate(p)}
+                        aria-label="Duplicate design"
+                        className="touch-target p-2 text-[#1E1A1A]/60 hover:text-[#1E1A1A]"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await archiveProduct(p.id);
+                          setArchivedProducts((prev) => [{ ...p, status: "archived" }, ...prev]);
+                          setToastMsg(`"${p.name}" archived — hidden from website, data saved.`);
+                          setTimeout(() => setToastMsg(""), 3000);
+                        }}
+                        aria-label="Archive design"
+                        title="Archive (hide from website, keep all data)"
+                        className="touch-target p-2 text-amber-700 hover:text-amber-900"
+                      >
+                        <Archive className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
                   <button
                     onClick={() => {
-                      if (confirm(`Delete ${p.name}?`)) deleteProduct(p.id);
+                      if (confirm(`Delete ${p.name}?`)) {
+                        deleteProduct(p.id);
+                        setArchivedProducts((prev) => prev.filter((item) => item.id !== p.id));
+                      }
                     }}
                     aria-label="Delete design"
                     className="touch-target p-2 text-red-500 hover:text-red-700"
@@ -540,8 +776,26 @@ function AdminProductsContent() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#4A0612]/5">
-              {filteredProducts.map((p) => (
-                <tr key={p.id} className="hover:bg-[#FBF6EE]/40 transition-colors">
+              {filteredProducts.map((p, idx) => {
+                const prev = idx > 0 ? filteredProducts[idx - 1] : null;
+                const showCategoryDivider =
+                  sortBy === "category" &&
+                  selectedCategory === "all" &&
+                  (!prev || prev.category !== p.category);
+                const categoryCount = showCategoryDivider
+                  ? filteredProducts.filter((item) => item.category === p.category).length
+                  : 0;
+
+                return (
+                  <Fragment key={p.id}>
+                    {showCategoryDivider && (
+                      <tr className="bg-[#FBF6EE]/70 border-y border-[#4A0612]/10">
+                        <td colSpan={7} className="py-2 px-4 text-[11px] font-sans font-semibold uppercase tracking-wider text-[#4A0612]">
+                          {p.category} ({categoryCount})
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="hover:bg-[#FBF6EE]/40 transition-colors">
                   {/* Photo & Name */}
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-3">
@@ -595,17 +849,86 @@ function AdminProductsContent() {
                     )}
                   </td>
 
-                  {/* Stock */}
+                  {/* Stock (- / + and direct typing) */}
                   <td className="py-3 px-4">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        p.stock <= 3
-                          ? "bg-red-100 text-red-700"
-                          : "bg-emerald-100 text-emerald-800"
-                      }`}
-                    >
-                      {p.stock} units
-                    </span>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={p.stock <= 0}
+                        onClick={() => {
+                          const next = Math.max(0, p.stock - 1);
+                          updateProduct(p.id, { stock: next });
+                          fetch("/api/finance/inventory", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "adjust",
+                              product_id: p.id,
+                              change: -1,
+                              reason: "correction",
+                              note: "Quick -1 in Products table",
+                            }),
+                          }).catch(() => {});
+                        }}
+                        aria-label={`Decrease stock for ${p.name}`}
+                        className="w-6 h-6 border border-[#4A0612]/20 rounded-xs text-xs hover:bg-[#FBF6EE] disabled:opacity-40"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        key={`${p.id}-stk-${p.stock}`}
+                        defaultValue={p.stock}
+                        onBlur={(e) => {
+                          const next = Math.max(0, Math.round(Number(e.target.value)));
+                          const diff = next - p.stock;
+                          if (!Number.isNaN(next) && diff !== 0) {
+                            updateProduct(p.id, { stock: next });
+                            fetch("/api/finance/inventory", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "adjust",
+                                product_id: p.id,
+                                change: diff,
+                                reason: "correction",
+                                note: "Direct edit in Products table",
+                              }),
+                            }).catch(() => {});
+                          }
+                        }}
+                        className={`w-12 text-center py-0.5 border rounded-xs text-[11px] font-mono font-semibold ${
+                          p.stock <= 0
+                            ? "border-red-300 bg-red-50 text-red-700"
+                            : p.stock <= (p.lowStockThreshold ?? 3)
+                            ? "border-amber-300 bg-amber-50 text-amber-800"
+                            : "border-[#4A0612]/20 bg-white text-emerald-800"
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = p.stock + 1;
+                          updateProduct(p.id, { stock: next });
+                          fetch("/api/finance/inventory", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "adjust",
+                              product_id: p.id,
+                              change: 1,
+                              reason: "restock",
+                              note: "Quick +1 in Products table",
+                            }),
+                          }).catch(() => {});
+                        }}
+                        aria-label={`Increase stock for ${p.name}`}
+                        className="w-6 h-6 border border-[#4A0612]/20 rounded-xs text-xs hover:bg-[#FBF6EE]"
+                      >
+                        +
+                      </button>
+                    </div>
                   </td>
 
                   {/* Badges */}
@@ -632,18 +955,54 @@ function AdminProductsContent() {
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        onClick={() => handleDuplicate(p)}
-                        aria-label="Duplicate design"
-                        className="p-1.5 text-[#1E1A1A]/60 hover:text-[#1E1A1A] hover:bg-[#FBF6EE] rounded-sm transition-colors"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </button>
+                      {viewMode === "archived" ? (
+                        <button
+                          onClick={async () => {
+                            await unarchiveProduct(p.id);
+                            setArchivedProducts((prev) => prev.filter((item) => item.id !== p.id));
+                            setToastMsg(`"${p.name}" restored to website.`);
+                            setTimeout(() => setToastMsg(""), 3000);
+                          }}
+                          title="Restore to website"
+                          className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xs text-[11px] font-medium transition-colors"
+                        >
+                          <ArchiveRestore className="w-3.5 h-3.5" />
+                          <span>Restore</span>
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => handleDuplicate(p)}
+                            aria-label="Duplicate design"
+                            title="Duplicate"
+                            className="p-1.5 text-[#1E1A1A]/60 hover:text-[#1E1A1A] hover:bg-[#FBF6EE] rounded-sm transition-colors"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await archiveProduct(p.id);
+                              setArchivedProducts((prev) => [{ ...p, status: "archived" }, ...prev]);
+                              setToastMsg(`"${p.name}" archived — hidden from website, data saved.`);
+                              setTimeout(() => setToastMsg(""), 3000);
+                            }}
+                            aria-label="Archive design"
+                            title="Archive (hide from website, keep all data)"
+                            className="p-1.5 text-amber-700 hover:text-amber-900 hover:bg-amber-50 rounded-sm transition-colors"
+                          >
+                            <Archive className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                       <button
                         onClick={() => {
-                          if (confirm(`Delete ${p.name}?`)) deleteProduct(p.id);
+                          if (confirm(`Delete ${p.name}?`)) {
+                            deleteProduct(p.id);
+                            setArchivedProducts((prev) => prev.filter((item) => item.id !== p.id));
+                          }
                         }}
                         aria-label="Delete design"
+                        title="Delete"
                         className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-sm transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -651,7 +1010,9 @@ function AdminProductsContent() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -724,42 +1085,117 @@ function AdminProductsContent() {
               {/* STEP 1: Photos */}
               {formStep === 1 && (
                 <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-[#1E1A1A] mb-1 font-sans">
-                        Primary Photo URL *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.primaryImage}
-                        onChange={(e) => setFormData({ ...formData, primaryImage: e.target.value })}
-                        className="w-full px-3.5 py-3 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
-                      />
-                      {formData.primaryImage && (
-                        <div className="mt-2 aspect-[4/5] max-h-48 rounded-xs overflow-hidden border border-[#4A0612]/10 bg-[#FBF6EE]">
-                          <img src={formData.primaryImage} alt="" className="w-full h-full object-cover" />
-                        </div>
-                      )}
-                    </div>
+                  <ImageUploader
+                    label="Product photos (1st is Main Cover, 2nd is Hover)"
+                    multiple
+                    value={formData.images}
+                    onChange={(next) => {
+                      const arr = Array.isArray(next) ? next : next ? [next] : [];
+                      setFormData((prev) => ({
+                        ...prev,
+                        images: arr,
+                        primaryImage: arr[0] || "",
+                        secondaryImage: arr[1] || arr[0] || "",
+                      }));
+                      setPreviewImageIdx((idx) => (idx >= arr.length ? 0 : idx));
+                    }}
+                    alt={formData.primaryAlt}
+                    onAltChange={(primaryAlt) => setFormData((prev) => ({ ...prev, primaryAlt }))}
+                    required
+                  />
 
-                    <div>
-                      <label className="block text-xs font-semibold text-[#1E1A1A] mb-1 font-sans">
-                        Secondary / Hover Photo URL
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.secondaryImage}
-                        onChange={(e) => setFormData({ ...formData, secondaryImage: e.target.value })}
-                        className="w-full px-3.5 py-3 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
-                      />
-                      {formData.secondaryImage && (
-                        <div className="mt-2 aspect-[4/5] max-h-48 rounded-xs overflow-hidden border border-[#4A0612]/10 bg-[#FBF6EE]">
-                          <img src={formData.secondaryImage} alt="" className="w-full h-full object-cover" />
+                  {/* Live Website Product Page Preview */}
+                  {formData.images.length > 0 && (
+                    <div className="rounded-sm border border-[#4A0612]/15 bg-[#FBF6EE] p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#6B1F2E]">
+                          Website Preview (when clicked)
+                        </span>
+                        <span className="text-[10px] font-sans text-[#1E1A1A]/55">
+                          Click thumbnails to preview sequence ({formData.images.length} {formData.images.length === 1 ? "photo" : "photos"})
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white p-3 rounded-sm border border-[#4A0612]/10">
+                        {/* Gallery preview (left) */}
+                        <div className="sm:col-span-7 flex flex-col-reverse sm:flex-row gap-2">
+                          {formData.images.length > 1 && (
+                            <div className="flex sm:flex-col gap-1.5 overflow-x-auto sm:overflow-y-auto sm:max-h-56 shrink-0">
+                              {formData.images.map((img, i) => {
+                                const safeIdx = previewImageIdx < formData.images.length ? previewImageIdx : 0;
+                                return (
+                                  <button
+                                    key={`${img}-preview-${i}`}
+                                    type="button"
+                                    onClick={() => setPreviewImageIdx(i)}
+                                    className={`relative w-11 h-11 rounded-xs overflow-hidden border shrink-0 transition-all ${
+                                      safeIdx === i
+                                        ? "border-[#4A0612] ring-1 ring-[#4A0612]"
+                                        : "border-[#4A0612]/15 opacity-70 hover:opacity-100"
+                                    }`}
+                                  >
+                                    <img src={img} alt="" className="w-full h-full object-cover" />
+                                    {i === 0 && (
+                                      <span className="absolute bottom-0 inset-x-0 bg-[#4A0612]/85 text-white text-[8px] text-center leading-tight py-0.5">
+                                        Cover
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          <div className="relative flex-1 aspect-[4/5] sm:aspect-square rounded-xs overflow-hidden bg-[#FBF6EE] border border-[#4A0612]/10">
+                            <img
+                              src={formData.images[previewImageIdx < formData.images.length ? previewImageIdx : 0]}
+                              alt={formData.primaryAlt || formData.name || "Product preview"}
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute left-2 top-2 rounded-full bg-[#4A0612]/85 px-2 py-0.5 text-[9px] font-sans text-white">
+                              {(previewImageIdx < formData.images.length ? previewImageIdx : 0) === 0
+                                ? "Main Cover"
+                                : `Photo #${(previewImageIdx < formData.images.length ? previewImageIdx : 0) + 1}`}
+                            </span>
+                          </div>
                         </div>
-                      )}
+
+                        {/* Product info preview (right) */}
+                        <div className="sm:col-span-5 flex flex-col justify-between space-y-2 py-1">
+                          <div className="space-y-1">
+                            <span className="text-[9px] font-sans uppercase tracking-wider text-[#6B1F2E]">
+                              {formData.category}{formData.subcategory ? ` / ${formData.subcategory}` : ""}
+                            </span>
+                            <h4 className="font-display text-lg text-[#1E1A1A] leading-snug">
+                              {formData.name || "New Jewellery Design"}
+                            </h4>
+                            <div className="flex items-baseline gap-2">
+                              <span className="font-sans text-sm font-semibold text-[#4A0612]">
+                                {formatPrice(Math.round(Number(formData.price || 0) * 100))}
+                              </span>
+                              {Number(formData.compareAtPrice) > Number(formData.price) && (
+                                <span className="font-sans text-[11px] line-through text-[#1E1A1A]/40">
+                                  {formatPrice(Math.round(Number(formData.compareAtPrice) * 100))}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] font-sans text-[#1E1A1A]/60 line-clamp-3">
+                              {formData.description || "Handcrafted in Delhi with traditional artisan detailing."}
+                            </p>
+                          </div>
+
+                          <div className="pt-2 border-t border-[#4A0612]/10 space-y-1.5">
+                            <div className="text-center py-1.5 bg-[#4A0612] text-[#FCEDEA] text-[10px] font-sans font-semibold uppercase tracking-wider rounded-xs">
+                              Order via Instagram / WhatsApp
+                            </div>
+                            <p className="text-[9px] font-sans text-[#1E1A1A]/50 text-center">
+                              Shop grid shows Cover (#1) and swaps to #2 on hover.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Product Video Reel URL */}
                   <div className="pt-2">
@@ -785,7 +1221,7 @@ function AdminProductsContent() {
                     )}
                   </div>
 
-                  <div className="pt-4 border-t border-[#4A0612]/10 flex items-center justify-between">
+                  <div className="pt-4 border-t border-[#4A0612]/10 flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
@@ -793,13 +1229,23 @@ function AdminProductsContent() {
                     >
                       Cancel
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormStep(2)}
-                      className="px-6 py-3 bg-[#4A0612] text-[#FCEDEA] text-xs font-semibold uppercase tracking-wider rounded-sm shadow-xs"
-                    >
-                      Continue to Details →
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {editingProduct && (
+                        <button
+                          type="submit"
+                          className="px-5 py-3 bg-[#6B1F2E] hover:bg-[#4A0612] text-[#FCEDEA] text-xs font-semibold uppercase tracking-wider rounded-sm shadow-xs transition-colors"
+                        >
+                          Save Changes
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setFormStep(2)}
+                        className="px-6 py-3 bg-[#4A0612] text-[#FCEDEA] text-xs font-semibold uppercase tracking-wider rounded-sm shadow-xs"
+                      >
+                        Continue to Details →
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -914,6 +1360,45 @@ function AdminProductsContent() {
                         value={formData.compareAtPrice}
                         onChange={(e) => setFormData({ ...formData, compareAtPrice: Number(e.target.value) })}
                         className="w-full px-3.5 py-3 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1E1A1A] mb-1 font-sans">
+                        Cost Price (₹ INR)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.costPrice}
+                        onChange={(e) => setFormData({ ...formData, costPrice: Number(e.target.value) })}
+                        className="w-full px-3.5 py-2.5 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1E1A1A] mb-1 font-sans">
+                        Packaging Cost (₹ INR)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.packagingCost}
+                        onChange={(e) => setFormData({ ...formData, packagingCost: Number(e.target.value) })}
+                        className="w-full px-3.5 py-2.5 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1E1A1A] mb-1 font-sans">
+                        Low-Stock Alert At
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.lowStockThreshold}
+                        onChange={(e) => setFormData({ ...formData, lowStockThreshold: Number(e.target.value) })}
+                        className="w-full px-3.5 py-2.5 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
                       />
                     </div>
                   </div>

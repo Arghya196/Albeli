@@ -8,6 +8,7 @@ import { useSavedDesignsStore } from "@/lib/store/savedDesigns";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { useInstagramOrderStore } from "@/lib/store/instagramOrderStore";
 import { formatPrice, siteConfig, cn } from "@/lib/utils";
+import { useHydrated } from "@/lib/useHydrated";
 import type { PlaceholderProduct } from "@/lib/placeholder-data";
 
 interface ProductCardProps {
@@ -19,11 +20,7 @@ interface ProductCardProps {
 export function ProductCard({ product, className, priority = false }: ProductCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [popHeart, setPopHeart] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useHydrated();
 
   const savedInStore = useSavedDesignsStore((state) => state.isSaved(product.id));
   const isSaved = mounted && savedInStore;
@@ -183,11 +180,15 @@ export function ProductCard({ product, className, priority = false }: ProductCar
             <span className="truncate pr-1">
               {product.subcategory ? `${product.category} • ${product.subcategory}` : product.category}
             </span>
-            {product.stock <= 4 && product.stock > 0 && (
+            {product.stock <= 0 ? (
+              <span className="text-red-700 font-semibold text-[10px]">
+                Sold out
+              </span>
+            ) : product.stock <= (product.lowStockThreshold ?? 4) ? (
               <span className="text-[#6B1F2E] font-medium text-[10px]">
                 Only {product.stock} left
               </span>
-            )}
+            ) : null}
           </div>
 
           <Link href={`/product/${product.slug}`} className="block group-hover:text-[#6B1F2E] transition-colors">

@@ -2,6 +2,17 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/db";
 import { type AdminEnquiry } from "@/lib/store/adminStore";
 
+interface DbEnquiryRow {
+  id: string;
+  customer_name: string | null;
+  customer_contact: string | null;
+  product_name: string;
+  channel: "whatsapp" | "instagram" | "custom_design";
+  status: "new" | "contacted" | "converted" | "lost";
+  notes: string | null;
+  created_at: string;
+}
+
 export async function GET() {
   try {
     const { data, error } = await supabaseAdmin
@@ -13,19 +24,21 @@ export async function GET() {
       return NextResponse.json({ enquiries: [], source: "fallback" });
     }
 
-    const mapped: AdminEnquiry[] = data.map((e: any) => ({
+    const mapped: AdminEnquiry[] = (data as unknown as DbEnquiryRow[]).map((e) => ({
       id: e.id,
       customerName: e.customer_name || undefined,
       customerContact: e.customer_contact || undefined,
       productName: e.product_name,
-      channel: (e.channel as any) || "whatsapp",
-      status: (e.status as any) || "new",
+      channel: e.channel || "whatsapp",
+      status: e.status || "new",
       notes: e.notes || undefined,
       timestamp: e.created_at,
     }));
 
     return NextResponse.json({ enquiries: mapped, source: "database" });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal error";
+    console.error("GET /api/enquiries error:", message);
     return NextResponse.json({ enquiries: [], source: "fallback" });
   }
 }
@@ -53,7 +66,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, enquiry: data });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

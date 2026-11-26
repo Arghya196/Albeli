@@ -8,18 +8,15 @@ import { Logo } from "@/components/brand/Logo";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { siteConfig } from "@/lib/utils";
 
+import { useHydrated } from "@/lib/useHydrated";
+
 export function Footer() {
-  const [mounted, setMounted] = useState(false);
-  const [currentYear, setCurrentYear] = useState(2026);
+  const mounted = useHydrated();
+  const currentYear = 2026;
   const [openMobileAccordion, setOpenMobileAccordion] = useState<string | null>(null);
 
   const settings = useAdminStore((s) => s.settings);
   const footerNav = useAdminStore((s) => s.navigation?.footer);
-
-  useEffect(() => {
-    setMounted(true);
-    setCurrentYear(new Date().getFullYear());
-  }, []);
 
   const whatsappNumber = mounted && settings?.whatsappNumber ? settings.whatsappNumber : siteConfig.whatsappNumber;
   const instagramHandle = mounted && settings?.instagramHandle ? settings.instagramHandle : siteConfig.instagramHandle;

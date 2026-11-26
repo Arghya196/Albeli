@@ -10,6 +10,9 @@ export interface PlaceholderProduct {
   description: string;
   price: number; // in paise (e.g. 249900 = ₹2,499)
   compareAtPrice?: number | null;
+  costPrice?: number;
+  packagingCost?: number;
+  lowStockThreshold?: number;
   stock: number;
   sku: string;
   category: string;
@@ -22,7 +25,9 @@ export interface PlaceholderProduct {
   shippingInfo: string;
   primaryImage: string;
   secondaryImage: string;
+  images?: string[];
   videoUrl?: string;
+  status?: "published" | "archived" | "draft" | "scheduled";
   isPlaceholder: boolean;
 }
 

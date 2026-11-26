@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAdminStore } from "@/lib/store/adminStore";
+import { useHydrated } from "@/lib/useHydrated";
 
 const DEFAULT_ANNOUNCEMENTS = [
   "Ships all over India & worldwide ✈️ Handcrafted in Delhi",
@@ -12,17 +13,13 @@ const DEFAULT_ANNOUNCEMENTS = [
 ];
 
 export function AnnouncementBar() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHydrated();
   const storeMessages = useAdminStore((s) => s.settings?.announcementMessages);
   const announcements = mounted && storeMessages && storeMessages.length > 0 ? storeMessages : DEFAULT_ANNOUNCEMENTS;
 
   const [index, setIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (isPaused) return;

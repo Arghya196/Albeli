@@ -18,6 +18,7 @@ import { Logo } from "@/components/brand/Logo";
 import { useSavedDesignsStore } from "@/lib/store/savedDesigns";
 import { useAdminStore, DEFAULT_CATEGORIES, type NavItem, type AdminCategory } from "@/lib/store/adminStore";
 import { siteConfig, cn } from "@/lib/utils";
+import { useHydrated } from "@/lib/useHydrated";
 
 const POPULAR_SEARCHES = ["Chandbali", "Polki", "Choker", "Jhumka", "Hasli", "Ring"];
 
@@ -34,7 +35,7 @@ const DEFAULT_RIGHT_NAV = [
 ];
 
 export function Header() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHydrated();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -49,7 +50,11 @@ export function Header() {
 
   // Dynamic Categories for Header Mega Dropdown
   const storeCategories = useAdminStore((state) => state.categories);
-  const categoriesList = storeCategories && storeCategories.length > 0 ? storeCategories : DEFAULT_CATEGORIES;
+  const hasSyncedFromDb = useAdminStore((state) => state.hasSyncedFromDb);
+  const categoriesList =
+    hasSyncedFromDb || (storeCategories && storeCategories.length > 0)
+      ? storeCategories
+      : DEFAULT_CATEGORIES;
   const rootCategories = useMemo(() => categoriesList.filter((c) => !c.parentId), [categoriesList]);
   const subcategoriesMap = useMemo(() => {
     const map = new Map<string, typeof categoriesList>();
@@ -150,20 +155,13 @@ export function Header() {
   }, []);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-
-      // On mobile, hide header when scrolling down past 70px, show when scrolling up
       if (currentScrollY > 70 && currentScrollY > lastScrollY.current + 5) {
         setShowHeader(false);
       } else if (currentScrollY < lastScrollY.current - 5 || currentScrollY <= 20) {
         setShowHeader(true);
       }
-
       lastScrollY.current = currentScrollY;
     };
 
@@ -173,8 +171,11 @@ export function Header() {
 
   // Close drawers on route change
   useEffect(() => {
-    setMobileMenuOpen(false);
-    setSearchOverlayOpen(false);
+    const timer = setTimeout(() => {
+      setMobileMenuOpen(false);
+      setSearchOverlayOpen(false);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [pathname]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {

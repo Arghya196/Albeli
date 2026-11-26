@@ -60,6 +60,14 @@ export interface SiteSettingsData {
   reviewsEnabled: boolean;
   wishlistEnabled: boolean;
   cartFeatureFlag: boolean;
+  hideOutOfStock?: boolean;
+  gstEnabled?: boolean;
+  gstin?: string;
+  gstPercent?: number;
+  logoLightUrl?: string;
+  logoDarkUrl?: string;
+  logoMarkUrl?: string;
+  faviconUrl?: string;
 }
 
 export const DEFAULT_HERO_SLIDES: HeroSlide[] = [
@@ -305,6 +313,10 @@ export const DEFAULT_SETTINGS: SiteSettingsData = {
   reviewsEnabled: true,
   wishlistEnabled: true,
   cartFeatureFlag: false,
+  logoLightUrl: "/brand/logo-full-light.png",
+  logoDarkUrl: "/brand/logo-full-dark.png",
+  logoMarkUrl: "/brand/logo-peacock-dark.png",
+  faviconUrl: "/icon-32x32.png",
 };
 
 export const DEFAULT_NAVIGATION: NavigationData = {

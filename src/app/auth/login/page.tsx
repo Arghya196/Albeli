@@ -10,7 +10,8 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ShieldCheck,
   KeyRound,
@@ -20,14 +21,11 @@ import {
   EyeOff,
   AlertTriangle,
   Sparkles,
-  Lock,
-  ExternalLink,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function LoginForm() {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const redirectTarget = searchParams.get("redirect") || "/admin";
   const urlError = searchParams.get("error");
@@ -396,12 +394,12 @@ function LoginForm() {
 
         {/* Back to Storefront Link */}
         <div className="text-center mt-6">
-          <a
+          <Link
             href="/"
             className="inline-flex items-center gap-1.5 text-xs text-[#6B1F2E] hover:text-[#4A0612] transition-colors font-sans font-medium"
           >
             <span>← Return to Storefront</span>
-          </a>
+          </Link>
         </div>
       </div>
     </div>

@@ -4,7 +4,7 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import { Play, Pause, Volume2, VolumeX, ArrowRight, Sparkles } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/icons";
-import { PRODUCT_REELS, PLACEHOLDER_PRODUCTS, type ProductVideoReel } from "@/lib/placeholder-data";
+import { PRODUCT_REELS } from "@/lib/placeholder-data";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { useInstagramOrderStore } from "@/lib/store/instagramOrderStore";
 import { formatPrice, siteConfig, cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ export function VideoReelsSection() {
   const videoRefs = useRef<{ [key: string]: HTMLVideoElement | null }>({});
 
   const settings = useAdminStore((s) => s.settings);
+  const storeProducts = useAdminStore((s) => s.products);
   const openInstagramOrder = useInstagramOrderStore((s) => s.openForProduct);
   const instagramHandle = settings?.instagramHandle || siteConfig.instagramHandle;
 
@@ -88,11 +89,6 @@ export function VideoReelsSection() {
       <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
         {PRODUCT_REELS.map((reel) => {
           const isCurrentPlaying = playingId === reel.id;
-
-          const orderMsg = encodeURIComponent(
-            `Namaste Albeli! ✨ I watched your video reel for *${reel.productName}* and would love to order this design. Please share details!`
-          );
-          const instagramOrderUrl = `https://ig.me/m/${instagramHandle}?text=${orderMsg}`;
 
           return (
             <div
@@ -192,7 +188,7 @@ export function VideoReelsSection() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const matched = PLACEHOLDER_PRODUCTS.find((p) => p.slug === reel.productSlug);
+                      const matched = storeProducts.find((p) => p.slug === reel.productSlug);
                       if (matched) {
                         openInstagramOrder(matched);
                       } else {

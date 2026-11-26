@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/db";
 import { DEFAULT_NAVIGATION, type NavigationData } from "@/lib/default-data";
 
@@ -18,10 +19,12 @@ export async function GET() {
     }
 
     return NextResponse.json({
-      navigation: data.data,
+      navigation: data.data as NavigationData,
       source: "database",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal error";
+    console.error("GET /api/navigation error:", message);
     return NextResponse.json({
       navigation: DEFAULT_NAVIGATION,
       source: "fallback",
@@ -48,8 +51,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    try {
+      revalidatePath("/", "layout");
+    } catch (e) {
+      console.warn("Navigation revalidate error:", e);
+    }
+
     return NextResponse.json({ success: true, navigation: body });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

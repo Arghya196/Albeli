@@ -1,34 +1,42 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function SplashScreen() {
   const [showSplash, setShowSplash] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
+  const dismiss = useCallback(() => {
+    sessionStorage.setItem("albeli_splash_shown", "true");
+    setShowSplash(false);
+  }, []);
+
   useEffect(() => {
     // Check if user already saw the splash during this session
     const hasSeenSplash = sessionStorage.getItem("albeli_splash_shown");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setPrefersReducedMotion(reducedMotion);
 
+    const setupTimer = setTimeout(() => {
+      setPrefersReducedMotion(reducedMotion);
+      if (!hasSeenSplash) {
+        setShowSplash(true);
+      }
+    }, 0);
+
+    let dismissTimer: ReturnType<typeof setTimeout> | null = null;
     if (!hasSeenSplash) {
-      setShowSplash(true);
       const isMobile = window.innerWidth < 768;
-      // Auto-dismiss max 1.8s on mobile, 2.2s on desktop
-      const timer = setTimeout(() => {
+      dismissTimer = setTimeout(() => {
         dismiss();
       }, isMobile ? 1800 : 2200);
-
-      return () => clearTimeout(timer);
     }
-  }, []);
 
-  const dismiss = () => {
-    sessionStorage.setItem("albeli_splash_shown", "true");
-    setShowSplash(false);
-  };
+    return () => {
+      clearTimeout(setupTimer);
+      if (dismissTimer) clearTimeout(dismissTimer);
+    };
+  }, [dismiss]);
 
   if (!showSplash) return null;
 

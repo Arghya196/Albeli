@@ -13,6 +13,7 @@ import {
   createAdminSessionToken,
   verifyAdminSessionToken,
 } from "@/lib/auth";
+import { getServerAdminRole } from "@/lib/finance-auth";
 
 export async function POST(request: Request) {
   try {
@@ -138,6 +139,7 @@ export async function GET() {
   const devCookie = cookieStore.get(DEV_COOKIE_NAME)?.value;
 
   const authenticated = verifyAdminSessionToken(token) || devCookie === "true";
+  const role = await getServerAdminRole();
 
-  return NextResponse.json({ authenticated });
+  return NextResponse.json({ authenticated: authenticated || Boolean(role), role });
 }

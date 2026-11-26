@@ -264,6 +264,12 @@ export interface MediaAsset {
   focal_x: number | null;
   focal_y: number | null;
   usage_count: number;
+  storage_path: string | null;
+  sha256: string | null;
+  width: number | null;
+  height: number | null;
+  blur_data_url: string | null;
+  variants: Record<string, string>;
   created_at: string;
 }
 

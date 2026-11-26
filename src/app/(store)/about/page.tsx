@@ -38,7 +38,7 @@ export default function AboutPage() {
           ALBELI was founded with a singular conviction: Indian fashion jewellery shouldn’t feel like mass-produced plastic, nor should you need to spend a small fortune at a bridal showroom just to wear something with genuine soul.
         </p>
         <p>
-          Rooted in Delhi — where Mughal grandeur meets contemporary street style — our designs celebrate women who refuse to blend into the background. "Albeli" means distinct, spirited, and unapologetically oneself.
+          Rooted in Delhi — where Mughal grandeur meets contemporary street style — our designs celebrate women who refuse to blend into the background. &quot;Albeli&quot; means distinct, spirited, and unapologetically oneself.
         </p>
 
         <div className="p-6 bg-white rounded-sm border border-[#4A0612]/10 my-8">

@@ -31,10 +31,13 @@ export function InstagramOrderModal() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setOrigin(window.location.origin);
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        setCanShare(true);
-      }
+      const timer = setTimeout(() => {
+        setOrigin(window.location.origin);
+        if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+          setCanShare(true);
+        }
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, []);
 
@@ -86,9 +89,12 @@ export function InstagramOrderModal() {
       } catch {
         // Safe fallback
       }
-    } else {
-      setCopiedText(false);
-      setCopiedImage(false);
+    } else if (!isOpen) {
+      const resetTimer = setTimeout(() => {
+        setCopiedText(false);
+        setCopiedImage(false);
+      }, 0);
+      return () => clearTimeout(resetTimer);
     }
   }, [isOpen, messageText, mode, product, wishlistProducts, addEnquiry]);
 
@@ -253,7 +259,7 @@ export function InstagramOrderModal() {
                 1
               </span>
               <p className="text-[#1E1A1A]/80">
-                Click <strong>"Open Instagram Chat"</strong> below to open our direct message screen.
+                Click <strong>&quot;Open Instagram Chat&quot;</strong> below to open our direct message screen.
               </p>
             </div>
             <div className="flex items-start gap-2">
@@ -261,7 +267,7 @@ export function InstagramOrderModal() {
                 2
               </span>
               <p className="text-[#1E1A1A]/80">
-                Tap <strong>Paste</strong> into the chat. The piece's photo preview & order details will appear instantly for our team!
+                Tap <strong>Paste</strong> into the chat. The piece&apos;s photo preview &amp; order details will appear instantly for our team!
               </p>
             </div>
           </div>

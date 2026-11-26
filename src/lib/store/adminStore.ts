@@ -4,6 +4,26 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { PLACEHOLDER_PRODUCTS, PlaceholderProduct } from "@/lib/placeholder-data";
 
+let activeMutations = 0;
+let lastMutationAt = 0;
+
+function trackMutation(promise: Promise<Response>, label: string) {
+  activeMutations += 1;
+  lastMutationAt = Date.now();
+  promise
+    .then(async (res) => {
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        console.error(`Error syncing ${label}:`, body?.error || res.status);
+      }
+    })
+    .catch((err) => console.error(`Error syncing ${label}:`, err))
+    .finally(() => {
+      activeMutations = Math.max(0, activeMutations - 1);
+      lastMutationAt = Date.now();
+    });
+}
+
 export interface AdminEnquiry {
   id: string;
   customerName?: string;
@@ -50,11 +70,16 @@ interface AdminState {
   settings: SiteSettingsData;
   navigation: NavigationData;
   reviews: AdminReview[];
+  hasSyncedFromDb: boolean;
 
   // Actions
   addProduct: (product: Omit<PlaceholderProduct, "id">) => void;
   updateProduct: (id: string, updates: Partial<PlaceholderProduct>) => void;
   deleteProduct: (id: string) => void;
+  archiveProduct: (id: string) => Promise<void>;
+  unarchiveProduct: (id: string) => Promise<void>;
+  restoreProduct: (id: string) => Promise<void>;
+  permanentDeleteProduct: (id: string) => Promise<void>;
   deleteAllPlaceholders: () => void;
   restoreDefaultVariety: () => void;
 
@@ -96,7 +121,7 @@ export const useAdminStore = create<AdminState>()(
           channel: "whatsapp",
           status: "converted",
           notes: "Ordered 2 pairs for Delhi wedding. Dispatched via Bluedart.",
-          timestamp: new Date(Date.now() - 3600000 * 5).toISOString(),
+          timestamp: "2026-11-26T18:00:00.000Z",
         },
         {
           id: "enq-02",
@@ -106,7 +131,7 @@ export const useAdminStore = create<AdminState>()(
           channel: "instagram",
           status: "contacted",
           notes: "Enquired about custom emerald bead length.",
-          timestamp: new Date(Date.now() - 3600000 * 24).toISOString(),
+          timestamp: "2026-11-25T23:00:00.000Z",
         },
         {
           id: "enq-03",
@@ -116,7 +141,7 @@ export const useAdminStore = create<AdminState>()(
           channel: "whatsapp",
           status: "new",
           notes: "Wants urgent delivery in Chandigarh for Friday event.",
-          timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
+          timestamp: "2026-11-26T21:00:00.000Z",
         },
       ],
 
@@ -145,17 +170,21 @@ export const useAdminStore = create<AdminState>()(
       },
 
       reviews: DEFAULT_REVIEWS,
+      hasSyncedFromDb: false,
 
       addProduct: (prod) => {
         const id = `prod-${Date.now().toString().slice(-4)}`;
         const newProduct = { ...prod, id } as PlaceholderProduct;
         set({ products: [newProduct, ...get().products] });
         if (typeof window !== "undefined") {
-          fetch("/api/products", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(newProduct),
-          }).catch((err) => console.error("Error syncing product to DB:", err));
+          trackMutation(
+            fetch("/api/products", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(newProduct),
+            }),
+            "product create"
+          );
         }
       },
 
@@ -166,11 +195,14 @@ export const useAdminStore = create<AdminState>()(
         if (typeof window !== "undefined") {
           const updated = get().products.find((p) => p.id === id);
           if (updated) {
-            fetch("/api/products", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(updated),
-            }).catch((err) => console.error("Error syncing product update to DB:", err));
+            trackMutation(
+              fetch("/api/products", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(updated),
+              }),
+              "product update"
+            );
           }
         }
       },
@@ -180,9 +212,83 @@ export const useAdminStore = create<AdminState>()(
           products: get().products.filter((p) => p.id !== id),
         });
         if (typeof window !== "undefined") {
-          fetch(`/api/products?id=${id}`, {
-            method: "DELETE",
-          }).catch((err) => console.error("Error syncing product delete to DB:", err));
+          trackMutation(
+            fetch(`/api/products?id=${encodeURIComponent(id)}`, {
+              method: "DELETE",
+            }),
+            "product delete"
+          );
+        }
+      },
+
+      archiveProduct: async (id) => {
+        set({
+          products: get().products.filter((p) => p.id !== id),
+        });
+        if (typeof window !== "undefined") {
+          trackMutation(
+            fetch("/api/products", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id, action: "archive" }),
+            }),
+            "product archive"
+          );
+        }
+      },
+
+      unarchiveProduct: async (id) => {
+        if (typeof window !== "undefined") {
+          try {
+            const res = await fetch("/api/products", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id, action: "unarchive" }),
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data.product) {
+                set({
+                  products: [
+                    data.product,
+                    ...get().products.filter((p) => p.id !== id),
+                  ],
+                });
+              }
+            }
+          } catch (err) {
+            console.error("Error unarchiving product:", err);
+          }
+        }
+      },
+
+      restoreProduct: async (id) => {
+        if (typeof window !== "undefined") {
+          try {
+            await fetch("/api/products", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id, action: "restore" }),
+            });
+            await get().syncFromDatabase();
+          } catch (err) {
+            console.error("Error restoring product:", err);
+          }
+        }
+      },
+
+      permanentDeleteProduct: async (id) => {
+        set({
+          products: get().products.filter((p) => p.id !== id),
+        });
+        if (typeof window !== "undefined") {
+          try {
+            await fetch(`/api/products?id=${id}&permanent=true`, {
+              method: "DELETE",
+            });
+          } catch (err) {
+            console.error("Error permanently deleting product:", err);
+          }
         }
       },
 
@@ -249,11 +355,14 @@ export const useAdminStore = create<AdminState>()(
           categories: [...get().categories, newCat],
         });
         if (typeof window !== "undefined") {
-          fetch("/api/categories", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(newCat),
-          }).catch((err) => console.error("Error syncing category to DB:", err));
+          trackMutation(
+            fetch("/api/categories", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(newCat),
+            }),
+            "category create"
+          );
         }
       },
 
@@ -264,11 +373,14 @@ export const useAdminStore = create<AdminState>()(
         if (typeof window !== "undefined") {
           const updated = get().categories.find((c) => c.id === id);
           if (updated) {
-            fetch("/api/categories", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(updated),
-            }).catch((err) => console.error("Error syncing category update to DB:", err));
+            trackMutation(
+              fetch("/api/categories", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(updated),
+              }),
+              "category update"
+            );
           }
         }
       },
@@ -278,9 +390,12 @@ export const useAdminStore = create<AdminState>()(
           categories: get().categories.filter((c) => c.id !== id && c.parentId !== id),
         });
         if (typeof window !== "undefined") {
-          fetch(`/api/categories?id=${id}`, {
-            method: "DELETE",
-          }).catch((err) => console.error("Error syncing category delete to DB:", err));
+          trackMutation(
+            fetch(`/api/categories?id=${encodeURIComponent(id)}`, {
+              method: "DELETE",
+            }),
+            "category delete"
+          );
         }
       },
 
@@ -290,11 +405,14 @@ export const useAdminStore = create<AdminState>()(
           settings: updated,
         });
         if (typeof window !== "undefined") {
-          fetch("/api/settings", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(updated),
-          }).catch((err) => console.error("Error syncing settings to DB:", err));
+          trackMutation(
+            fetch("/api/settings", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(updated),
+            }),
+            "settings update"
+          );
         }
       },
 
@@ -304,11 +422,14 @@ export const useAdminStore = create<AdminState>()(
           navigation: updated,
         });
         if (typeof window !== "undefined") {
-          fetch("/api/navigation", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(updated),
-          }).catch((err) => console.error("Error syncing navigation to DB:", err));
+          trackMutation(
+            fetch("/api/navigation", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(updated),
+            }),
+            "navigation update"
+          );
         }
       },
 
@@ -319,11 +440,14 @@ export const useAdminStore = create<AdminState>()(
           reviews: [newRev, ...get().reviews],
         });
         if (typeof window !== "undefined") {
-          fetch("/api/reviews", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(newRev),
-          }).catch((err) => console.error("Error syncing review to DB:", err));
+          trackMutation(
+            fetch("/api/reviews", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(newRev),
+            }),
+            "review create"
+          );
         }
       },
 
@@ -332,9 +456,12 @@ export const useAdminStore = create<AdminState>()(
           reviews: get().reviews.filter((r) => r.id !== id),
         });
         if (typeof window !== "undefined") {
-          fetch(`/api/reviews?id=${id}`, {
-            method: "DELETE",
-          }).catch((err) => console.error("Error syncing review delete to DB:", err));
+          trackMutation(
+            fetch(`/api/reviews?id=${encodeURIComponent(id)}`, {
+              method: "DELETE",
+            }),
+            "review delete"
+          );
         }
       },
 
@@ -346,17 +473,23 @@ export const useAdminStore = create<AdminState>()(
         if (typeof window !== "undefined") {
           const changed = updatedReviews.find((r) => r.id === id);
           if (changed) {
-            fetch("/api/reviews", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(changed),
-            }).catch((err) => console.error("Error syncing review update to DB:", err));
+            trackMutation(
+              fetch("/api/reviews", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(changed),
+              }),
+              "review toggle"
+            );
           }
         }
       },
 
       syncFromDatabase: async () => {
         if (typeof window === "undefined") return;
+        if (activeMutations > 0 || Date.now() - lastMutationAt < 4000) {
+          return;
+        }
         try {
           const [pRes, cRes, sRes, rRes, nRes] = await Promise.all([
             fetch("/api/products"),
@@ -366,36 +499,41 @@ export const useAdminStore = create<AdminState>()(
             fetch("/api/navigation"),
           ]);
 
+          if (activeMutations > 0 || Date.now() - lastMutationAt < 4000) {
+            return;
+          }
+
           if (pRes.ok) {
             const pData = await pRes.json();
-            if (Array.isArray(pData.products) && pData.products.length > 0) {
+            if (pData.source === "database" && Array.isArray(pData.products)) {
               set({ products: pData.products });
             }
           }
           if (cRes.ok) {
             const cData = await cRes.json();
-            if (Array.isArray(cData.categories) && cData.categories.length > 0) {
+            if (cData.source === "database" && Array.isArray(cData.categories)) {
               set({ categories: cData.categories });
             }
           }
           if (sRes.ok) {
             const sData = await sRes.json();
-            if (sData.settings && Object.keys(sData.settings).length > 0) {
+            if (sData.source === "database" && sData.settings && Object.keys(sData.settings).length > 0) {
               set({ settings: { ...get().settings, ...sData.settings } });
             }
           }
           if (rRes.ok) {
             const rData = await rRes.json();
-            if (Array.isArray(rData.reviews) && rData.reviews.length > 0) {
+            if (rData.source === "database" && Array.isArray(rData.reviews)) {
               set({ reviews: rData.reviews });
             }
           }
           if (nRes.ok) {
             const nData = await nRes.json();
-            if (nData.navigation && (nData.navigation.header || nData.navigation.footer)) {
+            if (nData.source === "database" && nData.navigation && (nData.navigation.header || nData.navigation.footer)) {
               set({ navigation: { ...get().navigation, ...nData.navigation } });
             }
           }
+          set({ hasSyncedFromDb: true });
         } catch (err) {
           console.error("Database sync failed, continuing with cached data:", err);
         }
@@ -404,9 +542,10 @@ export const useAdminStore = create<AdminState>()(
     {
       name: "albeli_admin_store_v3",
       version: 3,
-      migrate: (persistedState: any) => {
-        if (!persistedState) return persistedState;
-        const oldProducts: PlaceholderProduct[] = persistedState.products || [];
+      migrate: (persistedState: unknown) => {
+        if (!persistedState || typeof persistedState !== "object") return persistedState;
+        const state = persistedState as { products?: PlaceholderProduct[] };
+        const oldProducts: PlaceholderProduct[] = state.products || [];
         const customProducts = oldProducts.filter((p) => !p.isPlaceholder);
         const customSlugs = new Set(customProducts.map((p) => p.slug));
         const merged = [
@@ -414,7 +553,7 @@ export const useAdminStore = create<AdminState>()(
           ...PLACEHOLDER_PRODUCTS.filter((p) => !customSlugs.has(p.slug)),
         ];
         return {
-          ...persistedState,
+          ...state,
           products: merged,
         };
       },
@@ -426,9 +565,9 @@ export const useAdminStore = create<AdminState>()(
             if (!v3Raw && v2Raw) {
               const v2Data = JSON.parse(v2Raw);
               if (v2Data?.state) {
-                const oldProducts = v2Data.state.products || [];
-                const customProducts = oldProducts.filter((p: any) => !p.isPlaceholder);
-                const customSlugs = new Set(customProducts.map((p: any) => p.slug));
+                const oldProducts: PlaceholderProduct[] = v2Data.state.products || [];
+                const customProducts = oldProducts.filter((p) => !p.isPlaceholder);
+                const customSlugs = new Set(customProducts.map((p) => p.slug));
                 v2Data.state.products = [
                   ...customProducts,
                   ...PLACEHOLDER_PRODUCTS.filter((p) => !customSlugs.has(p.slug)),

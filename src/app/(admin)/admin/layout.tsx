@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -17,6 +17,9 @@ import {
   ShieldCheck,
   Navigation,
   Star,
+  BookOpen,
+  Image as ImageIcon,
+  IndianRupee,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
@@ -25,10 +28,13 @@ const NAV_ITEMS = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Products", href: "/admin/products", icon: Package },
   { label: "Categories", href: "/admin/categories", icon: Layers },
+  { label: "Media Library", href: "/admin/media", icon: ImageIcon },
+  { label: "Journal", href: "/admin/journal", icon: BookOpen },
   { label: "Page Builder", href: "/admin/page-builder", icon: Palette },
   { label: "Nav Builder", href: "/admin/nav-builder", icon: Navigation },
   { label: "Reviews", href: "/admin/reviews", icon: Star },
   { label: "Enquiries", href: "/admin/enquiries", icon: MessageSquare },
+  { label: "Finance", href: "/admin/finance", icon: IndianRupee, adminOnly: true },
   { label: "Site Settings", href: "/admin/settings", icon: Settings },
 ];
 
@@ -41,6 +47,20 @@ export default function AdminLayout({
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
+  const [adminRole, setAdminRole] = useState<"owner" | "admin" | "staff" | null>(null);
+
+  useEffect(() => {
+    fetch("/api/admin/auth")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.role) setAdminRole(d.role);
+      })
+      .catch(() => {});
+  }, []);
+
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.adminOnly || adminRole !== "staff"
+  );
 
   const handleLogout = async () => {
     try {
@@ -72,7 +92,7 @@ export default function AdminLayout({
 
         {/* Navigation Items */}
         <nav className="p-4 space-y-1.5 flex-1">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive =
               pathname === item.href ||
@@ -143,7 +163,7 @@ export default function AdminLayout({
               </div>
 
               <nav className="space-y-2">
-                {NAV_ITEMS.map((item) => {
+                {visibleNavItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = pathname === item.href;
                   return (
@@ -299,6 +319,26 @@ export default function AdminLayout({
                   <Layers className="w-4 h-4 text-[#6B1F2E]" />
                   <span className="font-medium text-sm">Categories Manager</span>
                 </Link>
+
+                <Link
+                  href="/admin/media"
+                  onClick={() => setMoreSheetOpen(false)}
+                  className="flex items-center gap-3 p-3 bg-white rounded-sm border border-[#4A0612]/10 hover:border-[#6B1F2E]"
+                >
+                  <ImageIcon className="w-4 h-4 text-[#6B1F2E]" />
+                  <span className="font-medium text-sm">Media Library</span>
+                </Link>
+
+                {adminRole !== "staff" && (
+                  <Link
+                    href="/admin/finance"
+                    onClick={() => setMoreSheetOpen(false)}
+                    className="flex items-center gap-3 p-3 bg-white rounded-sm border border-[#4A0612]/10 hover:border-[#6B1F2E]"
+                  >
+                    <IndianRupee className="w-4 h-4 text-[#6B1F2E]" />
+                    <span className="font-medium text-sm">Finance &amp; Inventory</span>
+                  </Link>
+                )}
 
                 <Link
                   href="/admin/settings"

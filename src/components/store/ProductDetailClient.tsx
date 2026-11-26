@@ -25,16 +25,18 @@ import { useSavedDesignsStore } from "@/lib/store/savedDesigns";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { useInstagramOrderStore } from "@/lib/store/instagramOrderStore";
 import { formatPrice, siteConfig, cn } from "@/lib/utils";
+import { useHydrated } from "@/lib/useHydrated";
 
 export function ProductDetailClient({ slug }: { slug: string }) {
   const adminProducts = useAdminStore((s) => s.products);
+  const hasSyncedFromDb = useAdminStore((s) => s.hasSyncedFromDb);
   const addEnquiry = useAdminStore((s) => s.addEnquiry);
   const storeSettings = useAdminStore((s) => s.settings);
   const openInstagramOrder = useInstagramOrderStore((s) => s.openForProduct);
 
   const matchedPlaceholder = PLACEHOLDER_PRODUCTS.find((p) => p.slug === slug);
   const matchedAdmin = adminProducts?.find((p) => p.slug === slug);
-  const rawProduct = matchedAdmin || matchedPlaceholder;
+  const rawProduct = matchedAdmin || (hasSyncedFromDb ? undefined : matchedPlaceholder);
 
   if (!rawProduct) {
     notFound();
@@ -47,7 +49,10 @@ export function ProductDetailClient({ slug }: { slug: string }) {
   };
 
   // State for active image index in swipe gallery
-  const images = [product.primaryImage, product.secondaryImage].filter(Boolean);
+  const images =
+    product.images && product.images.length > 0
+      ? product.images.filter(Boolean)
+      : Array.from(new Set([product.primaryImage, product.secondaryImage].filter(Boolean)));
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [showVideo, setShowVideo] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -70,11 +75,8 @@ export function ProductDetailClient({ slug }: { slug: string }) {
   const [openAccordion, setOpenAccordion] = useState<string | null>(null);
 
   // Saved Designs Zustand store
+  const mounted = useHydrated();
   const savedInStore = useSavedDesignsStore((state) => state.isSaved(product.id));
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
   const isSaved = mounted && savedInStore;
   const toggleSave = useSavedDesignsStore((state) => state.toggleSave);
 
@@ -434,12 +436,23 @@ export function ProductDetailClient({ slug }: { slug: string }) {
 
           {/* Stock Indicator & Ships Worldwide */}
           <div className="flex flex-wrap items-center gap-2 mb-4">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#25D366]/10 text-[#128C7E] rounded-full text-xs font-medium font-sans">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#25D366]" />
-              <span>{product.stock <= 4 ? `Only ${product.stock} left` : "Ready to Dispatch"}</span>
-            </div>
+            {product.stock <= 0 ? (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-semibold font-sans">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
+                <span>Sold out → Notify me on WhatsApp</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#25D366]/10 text-[#128C7E] rounded-full text-xs font-medium font-sans">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#25D366]" />
+                <span>
+                  {product.stock <= (product.lowStockThreshold ?? 4)
+                    ? `Only ${product.stock} left`
+                    : "Ready to Dispatch"}
+                </span>
+              </div>
+            )}
             <span className="text-xs text-[#1E1A1A]/60 font-sans">
-              • Ships All India & Worldwide ✈️
+              • Ships All India &amp; Worldwide ✈️
             </span>
           </div>
 

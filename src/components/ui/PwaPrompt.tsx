@@ -3,9 +3,14 @@
 import { useState, useEffect } from "react";
 import { Plus, X } from "lucide-react";
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
 export function PwaPrompt() {
   const [showPrompt, setShowPrompt] = useState(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
     // Check if dismissed
@@ -21,7 +26,7 @@ export function PwaPrompt() {
       // Listen for browser install prompt
       const handleBeforeInstall = (e: Event) => {
         e.preventDefault();
-        setDeferredPrompt(e);
+        setDeferredPrompt(e as BeforeInstallPromptEvent);
         setShowPrompt(true);
       };
 
@@ -29,13 +34,16 @@ export function PwaPrompt() {
 
       // On iOS Safari (no beforeinstallprompt event), show banner if not in standalone
       const isIos = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
-      const isStandalone = ("standalone" in window.navigator) && (window.navigator as any).standalone;
+      const nav = window.navigator as unknown as { standalone?: boolean };
+      const isStandalone = "standalone" in window.navigator && nav.standalone;
+      let iosTimer: ReturnType<typeof setTimeout> | null = null;
       if (isIos && !isStandalone) {
-        setShowPrompt(true);
+        iosTimer = setTimeout(() => setShowPrompt(true), 0);
       }
 
       return () => {
         window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+        if (iosTimer) clearTimeout(iosTimer);
       };
     }
   }, []);

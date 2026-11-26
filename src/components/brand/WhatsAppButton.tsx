@@ -6,15 +6,12 @@ import { MessageCircle } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/icons";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { siteConfig } from "@/lib/utils";
+import { useHydrated } from "@/lib/useHydrated";
 
 export function WhatsAppButton() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHydrated();
   const pathname = usePathname();
   const settings = useAdminStore((s) => s.settings);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Hide on product detail pages and saved designs page because sticky bottom bars take precedence
   if (pathname.startsWith("/product/") || pathname === "/saved") {

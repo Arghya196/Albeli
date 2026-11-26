@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   MessageSquare,
   Download,
@@ -8,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  IndianRupee,
 } from "lucide-react";
 import { useAdminStore } from "@/lib/store/adminStore";
 
@@ -138,21 +140,30 @@ export default function AdminEnquiriesPage() {
                   </td>
 
                   <td className="py-3.5 px-4 text-right">
-                    <select
-                      value={e.status}
-                      onChange={(ev) =>
-                        updateEnquiryStatus(
-                          e.id,
-                          ev.target.value as "new" | "contacted" | "converted" | "lost"
-                        )
-                      }
-                      className="px-2 py-1 bg-white border border-[#4A0612]/20 rounded-xs text-[11px] font-sans focus:outline-none focus:border-[#6B1F2E] cursor-pointer"
-                    >
-                      <option value="new">New</option>
-                      <option value="contacted">Contacted</option>
-                      <option value="converted">Converted</option>
-                      <option value="lost">Lost</option>
-                    </select>
+                    <div className="inline-flex items-center gap-2">
+                      <Link
+                        href={`/admin/finance/sales?fromEnquiry=${encodeURIComponent(e.id)}&customer=${encodeURIComponent(e.customerName || "")}&phone=${encodeURIComponent(e.customerContact || "")}&product=${encodeURIComponent(e.productName || "")}&channel=${encodeURIComponent(e.channel || "instagram")}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#4A0612] hover:bg-[#6B1F2E] text-[#FCEDEA] rounded-xs text-[10px] font-semibold uppercase tracking-wider transition-colors"
+                      >
+                        <IndianRupee className="w-3 h-3" />
+                        <span>Convert to sale</span>
+                      </Link>
+                      <select
+                        value={e.status}
+                        onChange={(ev) =>
+                          updateEnquiryStatus(
+                            e.id,
+                            ev.target.value as "new" | "contacted" | "converted" | "lost"
+                          )
+                        }
+                        className="px-2 py-1 bg-white border border-[#4A0612]/20 rounded-xs text-[11px] font-sans focus:outline-none focus:border-[#6B1F2E] cursor-pointer"
+                      >
+                        <option value="new">New</option>
+                        <option value="contacted">Contacted</option>
+                        <option value="converted">Converted</option>
+                        <option value="lost">Lost</option>
+                      </select>
+                    </div>
                   </td>
                 </tr>
               ))}

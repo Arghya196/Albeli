@@ -19,9 +19,10 @@ import { VideoReelsSection } from "@/components/store/VideoReelsSection";
 import { PLACEHOLDER_PRODUCTS, THEME_COLLECTIONS, REVIEWS } from "@/lib/placeholder-data";
 import { useAdminStore, DEFAULT_HERO_SLIDES, HeroSlide } from "@/lib/store/adminStore";
 import { siteConfig } from "@/lib/utils";
+import { useHydrated } from "@/lib/useHydrated";
 
 export function SectionRenderer() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHydrated();
   const [heroIdx, setHeroIdx] = useState(0);
   const [isHeroHovered, setIsHeroHovered] = useState(false);
   const heroTouchStartX = useRef<number | null>(null);
@@ -30,10 +31,6 @@ export function SectionRenderer() {
   const storeSettings = useAdminStore((s) => s.settings);
   const storeReviews = useAdminStore((s) => s.reviews);
   const storeProducts = useAdminStore((s) => s.products);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const reviewsList =
     mounted && storeReviews && storeReviews.length > 0

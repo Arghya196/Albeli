@@ -38,12 +38,17 @@ function ShopContent() {
 
   const storeProducts = useAdminStore((s) => s.products);
   const storeCategories = useAdminStore((s) => s.categories);
+  const storeSettings = useAdminStore((s) => s.settings);
+  const hasSyncedFromDb = useAdminStore((s) => s.hasSyncedFromDb);
 
   // Available products & categories from store or static fallbacks
-  const products: PlaceholderProduct[] =
-    storeProducts && storeProducts.length > 0 ? storeProducts : PLACEHOLDER_PRODUCTS;
+  const rawProducts: PlaceholderProduct[] =
+    hasSyncedFromDb || (storeProducts && storeProducts.length > 0) ? storeProducts : PLACEHOLDER_PRODUCTS;
+  const products: PlaceholderProduct[] = storeSettings?.hideOutOfStock
+    ? rawProducts.filter((p) => p.stock > 0)
+    : rawProducts;
   const categories: AdminCategory[] =
-    storeCategories && storeCategories.length > 0 ? storeCategories : DEFAULT_CATEGORIES;
+    hasSyncedFromDb || (storeCategories && storeCategories.length > 0) ? storeCategories : DEFAULT_CATEGORIES;
 
   // Root categories
   const rootCategories = useMemo(() => {

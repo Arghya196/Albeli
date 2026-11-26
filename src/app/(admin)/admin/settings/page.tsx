@@ -5,6 +5,7 @@ import { Save, CheckCircle2, ShieldCheck, MessageCircle } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/icons";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { cn } from "@/lib/utils";
+import ImageUploader from "@/components/admin/ImageUploader";
 
 export default function AdminSettingsPage() {
   const { settings, updateSettings } = useAdminStore();
@@ -18,6 +19,14 @@ export default function AdminSettingsPage() {
   const [reviewsEnabled, setReviewsEnabled] = useState(settings.reviewsEnabled);
   const [wishlistEnabled, setWishlistEnabled] = useState(settings.wishlistEnabled);
   const [cartFeatureFlag, setCartFeatureFlag] = useState(settings.cartFeatureFlag);
+  const [hideOutOfStock, setHideOutOfStock] = useState(Boolean(settings.hideOutOfStock));
+  const [gstEnabled, setGstEnabled] = useState(Boolean(settings.gstEnabled));
+  const [gstin, setGstin] = useState(settings.gstin || "");
+  const [gstPercent, setGstPercent] = useState(String(settings.gstPercent ?? 3));
+  const [logoLightUrl, setLogoLightUrl] = useState(settings.logoLightUrl || "/brand/logo-full-light.png");
+  const [logoDarkUrl, setLogoDarkUrl] = useState(settings.logoDarkUrl || "/brand/logo-full-dark.png");
+  const [logoMarkUrl, setLogoMarkUrl] = useState(settings.logoMarkUrl || "/brand/logo-peacock-dark.png");
+  const [faviconUrl, setFaviconUrl] = useState(settings.faviconUrl || "/icon-32x32.png");
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {
@@ -30,6 +39,14 @@ export default function AdminSettingsPage() {
       reviewsEnabled,
       wishlistEnabled,
       cartFeatureFlag,
+      hideOutOfStock,
+      gstEnabled,
+      gstin: gstin.trim(),
+      gstPercent: Number(gstPercent) || 3,
+      logoLightUrl,
+      logoDarkUrl,
+      logoMarkUrl,
+      faviconUrl,
     });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
@@ -229,6 +246,19 @@ export default function AdminSettingsPage() {
           </div>
         </div>
 
+        <div className="bg-white p-6 rounded-sm border border-[#4A0612]/10 shadow-xs space-y-5">
+          <div>
+            <h2 className="font-display text-xl text-[#1E1A1A]">Brand images</h2>
+            <p className="mt-1 text-xs text-[#1E1A1A]/60 font-sans">Upload logos and favicon assets once; transparent PNGs and sanitized SVGs are supported for brand marks.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <ImageUploader label="Logo on dark backgrounds" value={logoLightUrl} onChange={(next) => setLogoLightUrl(String(next))} allowSvg />
+            <ImageUploader label="Logo on light backgrounds" value={logoDarkUrl} onChange={(next) => setLogoDarkUrl(String(next))} allowSvg />
+            <ImageUploader label="Peacock mark" value={logoMarkUrl} onChange={(next) => setLogoMarkUrl(String(next))} allowSvg />
+            <ImageUploader label="Favicon" value={faviconUrl} onChange={(next) => setFaviconUrl(String(next))} allowSvg />
+          </div>
+        </div>
+
         {/* Brand Experience Feature Flags */}
         <div className="bg-white p-6 rounded-sm border border-[#4A0612]/10 shadow-xs space-y-4">
           <h2 className="font-display text-xl text-[#1E1A1A]">
@@ -288,6 +318,70 @@ export default function AdminSettingsPage() {
                 onChange={(e) => setReviewsEnabled(e.target.checked)}
                 className="w-4 h-4 accent-[#6B1F2E]"
               />
+            </div>
+
+            {/* Hide Out-of-Stock Products */}
+            <div className="py-3.5 flex items-center justify-between">
+              <div>
+                <span className="font-medium text-[#1E1A1A] block">
+                  Hide Out-of-Stock Products on Storefront
+                </span>
+                <span className="text-[#1E1A1A]/50 text-[11px]">
+                  When off (default), zero-stock products show as &quot;Sold Out&quot;. When on, they are hidden from Shop.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={hideOutOfStock}
+                onChange={(e) => setHideOutOfStock(e.target.checked)}
+                className="w-4 h-4 accent-[#6B1F2E]"
+              />
+            </div>
+
+            {/* Optional GST Fields */}
+            <div className="py-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="font-medium text-[#1E1A1A] block">
+                    Enable GST Tracking in Finance &amp; Reports
+                  </span>
+                  <span className="text-[#1E1A1A]/50 text-[11px]">
+                    Off by default. Turn on to record GST % on sales and view tax collected in Reports.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={gstEnabled}
+                  onChange={(e) => setGstEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-[#6B1F2E]"
+                />
+              </div>
+              {gstEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">GSTIN</label>
+                    <input
+                      type="text"
+                      value={gstin}
+                      onChange={(e) => setGstin(e.target.value)}
+                      placeholder="e.g. 07AABCU9603R1ZM"
+                      className="w-full px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1">Default GST % (Jewellery is 3%)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={28}
+                      step="0.5"
+                      value={gstPercent}
+                      onChange={(e) => setGstPercent(e.target.value)}
+                      className="w-full px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Future Shopping Cart Flag */}

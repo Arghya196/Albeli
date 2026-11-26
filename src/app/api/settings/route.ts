@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/db";
 import { DEFAULT_SETTINGS, type SiteSettingsData } from "@/lib/default-data";
 
@@ -18,10 +19,12 @@ export async function GET() {
     }
 
     return NextResponse.json({
-      settings: data.data,
+      settings: data.data as SiteSettingsData,
       source: "database",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal error";
+    console.error("GET /api/settings error:", message);
     return NextResponse.json({
       settings: DEFAULT_SETTINGS,
       source: "fallback",
@@ -48,8 +51,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    try {
+      revalidatePath("/", "layout");
+      revalidatePath("/shop");
+    } catch (e) {
+      console.warn("Settings revalidate error:", e);
+    }
+
     return NextResponse.json({ success: true, settings: body });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

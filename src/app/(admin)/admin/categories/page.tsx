@@ -22,6 +22,7 @@ import {
 import Link from "next/link";
 import { useAdminStore, type AdminCategory } from "@/lib/store/adminStore";
 import { slugify, formatPrice } from "@/lib/utils";
+import ImageUploader from "@/components/admin/ImageUploader";
 
 export default function AdminCategoriesPage() {
   const { categories, products, addCategory, updateCategory, deleteCategory, restoreDefaultVariety } = useAdminStore();
@@ -750,19 +751,11 @@ export default function AdminCategoriesPage() {
                 />
               </div>
 
-              {/* Image URL */}
-              <div>
-                <label className="block text-xs font-semibold text-[#1E1A1A] mb-1">
-                  Representative Photo URL (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={formImage}
-                  onChange={(e) => setFormImage(e.target.value)}
-                  placeholder="/images/product-1-a.jpg"
-                  className="w-full px-3.5 py-2.5 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
-                />
-              </div>
+              <ImageUploader
+                label="Representative photo"
+                value={formImage}
+                onChange={(next) => setFormImage(String(next))}
+              />
 
               {/* Modal Actions */}
               <div className="pt-4 border-t border-[#4A0612]/10 flex items-center justify-end gap-3">
