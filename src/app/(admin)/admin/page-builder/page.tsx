@@ -32,19 +32,56 @@ export default function AdminPageBuilderPage() {
   );
   const [activePreviewSlide, setActivePreviewSlide] = useState(0);
   const [storyPhilosophy, setStoryPhilosophy] = useState(settings.storyPhilosophy);
+  const [announcementMessages, setAnnouncementMessages] = useState<string[]>(
+    settings.announcementMessages && settings.announcementMessages.length > 0
+      ? settings.announcementMessages
+      : ["Ships all over India & worldwide ✈️ Handcrafted in Delhi"]
+  );
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedAnnouncements = announcementMessages
+      .map((m) => m.trim())
+      .filter((m) => m.length > 0);
     updateSettings({
       heroSlides: slides,
       heroHeadline: slides[0]?.headline || settings.heroHeadline,
       heroTagline: slides[0]?.hindiTagline || settings.heroTagline,
       storyPhilosophy,
+      announcementMessages:
+        cleanedAnnouncements.length > 0
+          ? cleanedAnnouncements
+          : settings.announcementMessages,
     });
+    if (cleanedAnnouncements.length > 0) {
+      setAnnouncementMessages(cleanedAnnouncements);
+    }
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
+  };
+
+  const handleAddAnnouncement = () => {
+    setAnnouncementMessages((prev) => [...prev, ""]);
+  };
+
+  const handleUpdateAnnouncement = (index: number, value: string) => {
+    setAnnouncementMessages((prev) => prev.map((m, i) => (i === index ? value : m)));
+  };
+
+  const handleDeleteAnnouncement = (index: number) => {
+    if (announcementMessages.length <= 1) return;
+    setAnnouncementMessages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleMoveAnnouncement = (index: number, direction: "up" | "down") => {
+    const targetIdx = direction === "up" ? index - 1 : index + 1;
+    if (targetIdx < 0 || targetIdx >= announcementMessages.length) return;
+    const next = [...announcementMessages];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIdx, 0, moved);
+    setAnnouncementMessages(next);
   };
 
   const handleAddSlide = () => {
@@ -370,16 +407,68 @@ export default function AdminPageBuilderPage() {
               <div className="flex items-center gap-2">
                 <MessageCircle className="w-4 h-4 text-[#6B1F2E]" />
                 <h2 className="font-display text-xl text-[#1E1A1A]">
-                  3. Announcement Bar Messages
+                  3. Announcement Bar Messages ({announcementMessages.length})
                 </h2>
               </div>
+              <button
+                type="button"
+                onClick={handleAddAnnouncement}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#FBF6EE] hover:bg-[#4A0612] text-[#4A0612] hover:text-[#FCEDEA] border border-[#4A0612]/20 rounded-sm text-xs font-sans font-medium transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Banner</span>
+              </button>
             </div>
 
-            <div className="space-y-2 font-sans text-xs">
-              {settings.announcementMessages.map((msg, idx) => (
-                <div key={idx} className="p-3 bg-[#FBF6EE]/60 rounded-xs border border-[#4A0612]/10 flex items-center justify-between">
-                  <span>{msg}</span>
-                  <span className="text-[10px] text-[#1E1A1A]/40 font-mono">Slide {idx + 1}</span>
+            <p className="font-sans text-[11px] text-[#1E1A1A]/60">
+              Edit, reorder, add, or remove top announcement bar banners. Click &ldquo;Save &amp; Publish&rdquo; above to apply changes live.
+            </p>
+
+            <div className="space-y-2.5 font-sans text-xs">
+              {announcementMessages.map((msg, idx) => (
+                <div
+                  key={idx}
+                  className="p-2.5 bg-[#FBF6EE]/60 rounded-xs border border-[#4A0612]/10 flex items-center gap-2"
+                >
+                  <span className="text-[10px] text-[#1E1A1A]/45 font-mono shrink-0 w-14">
+                    Slide {idx + 1}
+                  </span>
+                  <input
+                    type="text"
+                    value={msg}
+                    onChange={(e) => handleUpdateAnnouncement(idx, e.target.value)}
+                    placeholder="Enter announcement banner text…"
+                    className="flex-1 min-w-0 px-3 py-2 bg-white border border-[#4A0612]/15 rounded-xs text-xs text-[#1E1A1A] focus:outline-none focus:border-[#6B1F2E]"
+                  />
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleMoveAnnouncement(idx, "up")}
+                      disabled={idx === 0}
+                      className="p-1.5 text-[#1E1A1A]/50 hover:text-[#4A0612] disabled:opacity-25"
+                      title="Move up"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveAnnouncement(idx, "down")}
+                      disabled={idx === announcementMessages.length - 1}
+                      className="p-1.5 text-[#1E1A1A]/50 hover:text-[#4A0612] disabled:opacity-25"
+                      title="Move down"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAnnouncement(idx)}
+                      disabled={announcementMessages.length <= 1}
+                      className="p-1.5 text-red-500 hover:text-red-700 disabled:opacity-25"
+                      title={announcementMessages.length <= 1 ? "At least one banner is required" : "Remove banner"}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -428,7 +517,7 @@ export default function AdminPageBuilderPage() {
 
               {/* Mini Announcement */}
               <div className="bg-[#4A0612] text-[#FCEDEA] text-[9px] text-center py-1 truncate px-2 font-sans border-b border-[#6B1F2E]/30">
-                {settings.announcementMessages[0]}
+                {announcementMessages.find((m) => m.trim()) || settings.announcementMessages[0]}
               </div>
 
               {/* Mini Header with authentic logo */}

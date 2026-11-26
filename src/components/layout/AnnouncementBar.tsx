@@ -22,7 +22,7 @@ export function AnnouncementBar() {
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
-    if (isPaused) return;
+    if (isPaused || announcements.length <= 1) return;
 
     const timer = setInterval(() => {
       setIndex((prev) => (prev + 1) % announcements.length);
@@ -72,7 +72,7 @@ export function AnnouncementBar() {
         </button>
 
         <p className="text-center font-sans font-medium px-2 truncate transition-opacity duration-300 flex-1">
-          {announcements[index]}
+          {announcements[index % announcements.length]}
         </p>
 
         <button
