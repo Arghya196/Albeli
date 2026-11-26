@@ -83,7 +83,9 @@ export default function AdminLayout({
       <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-[#4A0612]/10 shrink-0">
         {/* Sidebar Brand Header */}
         <div className="p-6 border-b border-[#4A0612]/10 flex flex-col items-start gap-2">
-          <Logo variant="full" theme="dark" size="sm" asLink={false} />
+          <Link href="/" title="Open Albeli Website" className="hover:opacity-80 transition-opacity">
+            <Logo variant="full" theme="dark" size="sm" asLink={false} />
+          </Link>
           <div className="flex items-center gap-1.5 px-2 py-0.5 bg-[#4A0612]/5 text-[#6B1F2E] rounded-xs text-[10px] font-sans font-semibold uppercase tracking-wider">
             <ShieldCheck className="w-3.5 h-3.5 text-[#6B1F2E]" />
             <span>Admin Console</span>
@@ -153,7 +155,14 @@ export default function AdminLayout({
           <div className="relative w-4/5 max-w-xs bg-white h-full shadow-2xl p-6 flex flex-col justify-between z-10">
             <div>
               <div className="flex items-center justify-between pb-6 border-b border-[#4A0612]/10 mb-6">
-                <Logo variant="mark" theme="dark" size="sm" asLink={false} />
+                <Link
+                  href="/"
+                  title="Open Albeli Website"
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className="hover:opacity-80 transition-opacity"
+                >
+                  <Logo variant="mark" theme="dark" size="sm" asLink={false} />
+                </Link>
                 <button
                   onClick={() => setMobileSidebarOpen(false)}
                   className="p-1 text-[#1E1A1A]/70 hover:text-[#6B1F2E]"
