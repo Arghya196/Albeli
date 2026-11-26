@@ -5,6 +5,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   Heart,
+  ShoppingBag,
+  Plus,
+  Minus,
   MessageCircle,
   Share2,
   ShieldCheck,
@@ -22,6 +25,7 @@ import { InstagramIcon } from "@/components/ui/icons";
 import { ProductCard } from "@/components/store/ProductCard";
 import { PLACEHOLDER_PRODUCTS } from "@/lib/placeholder-data";
 import { useSavedDesignsStore } from "@/lib/store/savedDesigns";
+import { useCartStore } from "@/lib/store/cartStore";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { useInstagramOrderStore } from "@/lib/store/instagramOrderStore";
 import { formatPrice, siteConfig, cn } from "@/lib/utils";
@@ -74,11 +78,25 @@ export function ProductDetailClient({ slug }: { slug: string }) {
   // Accordion state (closed by default on mobile)
   const [openAccordion, setOpenAccordion] = useState<string | null>(null);
 
-  // Saved Designs Zustand store
+  // Saved Designs & Shopping Cart Zustand stores
   const mounted = useHydrated();
   const savedInStore = useSavedDesignsStore((state) => state.isSaved(product.id));
   const isSaved = mounted && savedInStore;
   const toggleSave = useSavedDesignsStore((state) => state.toggleSave);
+  const addToCart = useCartStore((state) => state.addItem);
+  const inCartQty = useCartStore(
+    (state) => state.items.find((i) => i.productId === product.id)?.quantity || 0
+  );
+  const [cartQty, setCartQty] = useState(1);
+  const [justAddedToCart, setJustAddedToCart] = useState(false);
+
+  const handleAddToCart = () => {
+    const res = addToCart(product, cartQty);
+    if (res.added) {
+      setJustAddedToCart(true);
+      setTimeout(() => setJustAddedToCart(false), 3000);
+    }
+  };
 
   const whatsappNumber = storeSettings?.whatsappNumber || siteConfig.whatsappNumber;
   const cleanNumber = whatsappNumber.replace(/[^0-9]/g, "");
@@ -506,8 +524,71 @@ export function ProductDetailClient({ slug }: { slug: string }) {
             )}
           </div>
 
-          {/* Desktop Direct Order Actions (Hidden on mobile where sticky bar sits) */}
+          {/* Desktop Add to Cart & Direct Order Actions (Hidden on mobile where sticky bar sits) */}
           <div className="hidden sm:block space-y-3 mb-6">
+            {product.stock > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-stretch gap-2.5">
+                  <div className="inline-flex items-center border border-[#4A0612]/25 rounded-sm bg-white">
+                    <button
+                      type="button"
+                      onClick={() => setCartQty((q) => Math.max(1, q - 1))}
+                      aria-label="Decrease quantity"
+                      className="w-10 h-12 flex items-center justify-center text-[#1E1A1A]/70 hover:text-[#4A0612] hover:bg-[#FBF6EE] transition-colors"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="w-9 text-center text-xs font-sans font-semibold text-[#1E1A1A]">
+                      {cartQty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCartQty((q) => Math.min(product.stock, q + 1))
+                      }
+                      disabled={cartQty >= product.stock}
+                      aria-label="Increase quantity"
+                      className="w-10 h-12 flex items-center justify-center text-[#1E1A1A]/70 hover:text-[#4A0612] hover:bg-[#FBF6EE] transition-colors disabled:opacity-30"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleAddToCart}
+                    disabled={mounted && inCartQty >= product.stock}
+                    className="flex-1 py-3.5 bg-[#4A0612] hover:bg-[#6B1F2E] disabled:opacity-60 text-[#FCEDEA] text-xs font-semibold uppercase tracking-[0.18em] rounded-sm transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                  >
+                    {justAddedToCart ? (
+                      <>
+                        <Check className="w-4 h-4 text-[#25D366]" />
+                        <span>Added to Cart</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBag className="w-4 h-4" />
+                        <span>
+                          {mounted && inCartQty > 0
+                            ? `Add to Cart (${inCartQty} in bag)`
+                            : "Add to Cart"}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {(justAddedToCart || (mounted && inCartQty > 0)) && (
+                  <Link
+                    href="/cart"
+                    className="block text-center py-2 bg-[#FBF6EE] hover:bg-[#F1DFD8]/60 border border-[#4A0612]/15 text-[#4A0612] text-[11px] font-sans font-semibold uppercase tracking-wider rounded-sm transition-colors"
+                  >
+                    Review Shopping Cart ({inCartQty}) &amp; Share with Albeli →
+                  </Link>
+                )}
+              </div>
+            )}
+
             {orderChannel === "instagram" && (
               <>
                 <button
@@ -735,6 +816,23 @@ export function ProductDetailClient({ slug }: { slug: string }) {
                 )}
               />
             </button>
+
+            {product.stock > 0 && (
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={mounted && inCartQty >= product.stock}
+                aria-label="Add to shopping cart"
+                className="touch-target px-3.5 h-12 rounded-sm border border-[#4A0612]/25 bg-white text-[#4A0612] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 active:scale-95 disabled:opacity-50"
+              >
+                {justAddedToCart ? (
+                  <Check className="w-4 h-4 text-[#25D366]" />
+                ) : (
+                  <ShoppingBag className="w-4 h-4" />
+                )}
+                <span>{justAddedToCart ? "Added" : mounted && inCartQty > 0 ? `(${inCartQty})` : "Cart"}</span>
+              </button>
+            )}
 
             {/* Action Button(s) based on orderChannel */}
             {orderChannel === "both" ? (

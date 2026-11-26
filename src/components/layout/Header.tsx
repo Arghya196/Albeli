@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Heart,
+  ShoppingBag,
   Search,
   Menu,
   X,
@@ -16,6 +17,7 @@ import {
 import { InstagramIcon } from "@/components/ui/icons";
 import { Logo } from "@/components/brand/Logo";
 import { useSavedDesignsStore } from "@/lib/store/savedDesigns";
+import { useCartStore } from "@/lib/store/cartStore";
 import { useAdminStore, DEFAULT_CATEGORIES, type NavItem, type AdminCategory } from "@/lib/store/adminStore";
 import { siteConfig, cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/useHydrated";
@@ -87,6 +89,10 @@ export function Header() {
   const router = useRouter();
   const rawSavedCount = useSavedDesignsStore((state) => state.savedIds.length);
   const savedCount = mounted ? rawSavedCount : 0;
+  const rawCartCount = useCartStore((state) =>
+    state.items.reduce((sum, item) => sum + item.quantity, 0)
+  );
+  const cartCount = mounted ? rawCartCount : 0;
   const headerNav = useAdminStore((state) => state.navigation?.header);
 
   // Hidden unlock: 6 rapid clicks/taps opens /admin automatically
@@ -369,7 +375,7 @@ export function Header() {
 
               {/* Icons (44px touch targets on mobile) */}
               <div className="flex items-center space-x-1 sm:space-x-3">
-                {/* Saved Designs / Wishlist (Heart with live badge, positioned to left of search) */}
+                {/* Saved Designs / Wishlist (Heart with live badge) */}
                 <Link
                   href="/saved"
                   aria-label={`Saved designs (${savedCount})`}
@@ -385,6 +391,27 @@ export function Header() {
                     {savedCount > 0 && (
                       <span className="absolute -top-1.5 -right-2 bg-[#6B1F2E] text-[#FCEDEA] text-[10px] font-sans font-bold min-w-[17px] h-[17px] px-1 rounded-full flex items-center justify-center leading-none border-2 border-[#FBF6EE] shadow-xs pointer-events-none">
                         {savedCount}
+                      </span>
+                    )}
+                  </div>
+                </Link>
+
+                {/* Shopping Cart (Bag with live badge beside Heart) */}
+                <Link
+                  href="/cart"
+                  aria-label={`Shopping cart (${cartCount})`}
+                  className="touch-target relative p-2 text-[#1E1A1A]/80 hover:text-[#6B1F2E] transition-colors group flex items-center justify-center"
+                >
+                  <div className="relative flex items-center justify-center">
+                    <ShoppingBag
+                      className={cn(
+                        "w-5 h-5 transition-transform group-hover:scale-110",
+                        cartCount > 0 ? "text-[#4A0612] stroke-[1.9]" : "text-[#1E1A1A]/80 stroke-[1.6]"
+                      )}
+                    />
+                    {cartCount > 0 && (
+                      <span className="absolute -top-1.5 -right-2 bg-[#4A0612] text-[#FCEDEA] text-[10px] font-sans font-bold min-w-[17px] h-[17px] px-1 rounded-full flex items-center justify-center leading-none border-2 border-[#FBF6EE] shadow-xs pointer-events-none">
+                        {cartCount}
                       </span>
                     )}
                   </div>
@@ -522,6 +549,18 @@ export function Header() {
                   {savedCount > 0 && (
                     <span className="text-xs bg-[#6B1F2E] text-[#FBF6EE] px-2.5 py-0.5 rounded-full font-sans font-bold">
                       {savedCount}
+                    </span>
+                  )}
+                </Link>
+
+                <Link
+                  href="/cart"
+                  className="font-display text-xl text-[#4A0612] py-3.5 flex items-center justify-between"
+                >
+                  <span>Shopping Cart</span>
+                  {cartCount > 0 && (
+                    <span className="text-xs bg-[#4A0612] text-[#FBF6EE] px-2.5 py-0.5 rounded-full font-sans font-bold">
+                      {cartCount}
                     </span>
                   )}
                 </Link>

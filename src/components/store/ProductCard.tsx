@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Heart, MessageCircle } from "lucide-react";
+import { Heart, MessageCircle, ShoppingBag, Check } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/icons";
 import { useSavedDesignsStore } from "@/lib/store/savedDesigns";
+import { useCartStore } from "@/lib/store/cartStore";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { useInstagramOrderStore } from "@/lib/store/instagramOrderStore";
 import { formatPrice, siteConfig, cn } from "@/lib/utils";
@@ -20,13 +21,28 @@ interface ProductCardProps {
 export function ProductCard({ product, className, priority = false }: ProductCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [popHeart, setPopHeart] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
   const mounted = useHydrated();
 
   const savedInStore = useSavedDesignsStore((state) => state.isSaved(product.id));
   const isSaved = mounted && savedInStore;
   const toggleSave = useSavedDesignsStore((state) => state.toggleSave);
+  const addToCart = useCartStore((state) => state.addItem);
+  const inCartQty = useCartStore(
+    (state) => state.items.find((i) => i.productId === product.id)?.quantity || 0
+  );
   const settings = useAdminStore((state) => state.settings);
   const openInstagramOrder = useInstagramOrderStore((s) => s.openForProduct);
+
+  const handleAddToCart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const res = addToCart(product, 1);
+    if (res.added) {
+      setJustAdded(true);
+      setTimeout(() => setJustAdded(false), 1500);
+    }
+  };
 
   const handleSaveClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -150,8 +166,32 @@ export function ProductCard({ product, className, priority = false }: ProductCar
           />
         </button>
 
-        {/* Quick Order overlay on hover for desktop */}
-        <div className="absolute bottom-2 inset-x-2 hidden sm:flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10">
+        {/* Quick Add to Cart & Direct Order overlay on hover for desktop */}
+        <div className="absolute bottom-2 inset-x-2 hidden sm:flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10">
+          {product.stock <= 0 ? (
+            <span className="flex-1 py-2 bg-[#1E1A1A]/85 text-[#FCEDEA] text-[11px] font-medium tracking-wider uppercase rounded-xs text-center">
+              Sold Out
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={mounted && inCartQty >= product.stock}
+              className="flex-1 py-2 bg-[#4A0612]/95 hover:bg-[#6B1F2E] disabled:opacity-60 text-[#FCEDEA] text-[11px] font-medium tracking-wider uppercase rounded-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              {justAdded ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#25D366]" />
+                  <span>Added</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>{mounted && inCartQty > 0 ? `In Cart (${inCartQty})` : "Add to Cart"}</span>
+                </>
+              )}
+            </button>
+          )}
           {isInstagram ? (
             <button
               type="button"
@@ -160,10 +200,11 @@ export function ProductCard({ product, className, priority = false }: ProductCar
                 e.stopPropagation();
                 openInstagramOrder(product);
               }}
-              className="w-full py-2 bg-[#4A0612]/95 hover:bg-[#6B1F2E] text-[#FCEDEA] text-[11px] font-medium tracking-wider uppercase rounded-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+              aria-label="Order on Instagram"
+              title="Order on Instagram"
+              className="p-2 bg-white/95 hover:bg-white text-[#6B1F2E] rounded-xs transition-colors shadow-sm cursor-pointer"
             >
-              <InstagramIcon className="w-3.5 h-3.5 text-[#FCEDEA]" />
-              <span>Order on Instagram</span>
+              <InstagramIcon className="w-3.5 h-3.5" />
             </button>
           ) : (
             <a
@@ -171,10 +212,11 @@ export function ProductCard({ product, className, priority = false }: ProductCar
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="w-full py-2 bg-[#4A0612]/95 hover:bg-[#6B1F2E] text-[#FCEDEA] text-[11px] font-medium tracking-wider uppercase rounded-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+              aria-label="Order on WhatsApp"
+              title="Order on WhatsApp"
+              className="p-2 bg-white/95 hover:bg-white text-[#25D366] rounded-xs transition-colors shadow-sm"
             >
-              <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
-              <span>Order on WhatsApp</span>
+              <MessageCircle className="w-3.5 h-3.5" />
             </a>
           )}
         </div>
@@ -225,31 +267,49 @@ export function ProductCard({ product, className, priority = false }: ProductCar
             )}
           </div>
 
-          {/* Mobile Quick Action Icon */}
-          {isInstagram ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openInstagramOrder(product);
-              }}
-              aria-label="Order on Instagram"
-              className="sm:hidden text-[#6B1F2E] p-1 transition-colors cursor-pointer"
-            >
-              <InstagramIcon className="w-4 h-4 text-[#6B1F2E]" />
-            </button>
-          ) : (
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Order on WhatsApp"
-              className="sm:hidden text-[#6B1F2E] p-1 transition-colors"
-            >
-              <MessageCircle className="w-4 h-4 text-[#25D366]" />
-            </a>
-          )}
+          {/* Mobile Quick Actions: Add to Cart + Direct Channel */}
+          <div className="sm:hidden flex items-center gap-1.5">
+            {product.stock > 0 && (
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={mounted && inCartQty >= product.stock}
+                aria-label="Add to cart"
+                className="px-2 py-1 bg-[#4A0612] text-[#FCEDEA] text-[10px] font-sans font-semibold uppercase tracking-wider rounded-xs flex items-center gap-1 disabled:opacity-50"
+              >
+                {justAdded ? (
+                  <Check className="w-3 h-3 text-[#25D366]" />
+                ) : (
+                  <ShoppingBag className="w-3 h-3" />
+                )}
+                <span>{justAdded ? "Added" : mounted && inCartQty > 0 ? inCartQty : "Add"}</span>
+              </button>
+            )}
+            {isInstagram ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openInstagramOrder(product);
+                }}
+                aria-label="Order on Instagram"
+                className="text-[#6B1F2E] p-1 transition-colors cursor-pointer"
+              >
+                <InstagramIcon className="w-4 h-4 text-[#6B1F2E]" />
+              </button>
+            ) : (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Order on WhatsApp"
+                className="text-[#6B1F2E] p-1 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 text-[#25D366]" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
     </div>
