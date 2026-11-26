@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════════════════════
 // ALBELI — Finance Formulas, Formatting & Sheet Paste Helpers
-// Pure TypeScript module (safe on client, server, and unit tests).
+import { getEffectivePriceAtDate } from "@/lib/sale-utils";
+import type { ProductSale } from "@/lib/placeholder-data";
 // All money amounts are INTEGER PAISE (₹1 = 100 paise).
 // ═══════════════════════════════════════════════════════════════
 
@@ -206,7 +207,7 @@ export interface ParsedPasteSaleRow {
 
 export function parsePastedSalesRows(
   text: string,
-  products: { id: string; name: string; sku: string; price: number; stock: number }[]
+  products: { id: string; name: string; sku: string; price: number; stock: number; sale?: ProductSale }[]
 ): ParsedPasteSaleRow[] {
   const lines = text
     .split(/\r?\n/)
@@ -269,7 +270,11 @@ export function parsePastedSalesRows(
     else if (Number.isNaN(priceInr) && !matched.price) error = "Invalid selling price";
 
     const sellingPricePaise =
-      !Number.isNaN(priceInr) && priceInr > 0 ? Math.round(priceInr * 100) : matched?.price || 0;
+      !Number.isNaN(priceInr) && priceInr > 0
+        ? Math.round(priceInr * 100)
+        : matched
+          ? getEffectivePriceAtDate(matched, dateStr)
+          : 0;
 
     return {
       rowNumber: idx + 1 + startIdx,

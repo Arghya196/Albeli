@@ -339,6 +339,11 @@ export default function CartPage() {
                               </span>
                             </>
                           )}
+                          {item.saleLabel && (
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E1A1A] bg-[#B8923A]/25 border border-[#B8923A]/40 px-1.5 py-0.5 rounded-xs">
+                              {item.saleLabel}
+                            </span>
+                          )}
                         </div>
 
                         {item.stock > 0 && item.stock <= 4 && (
@@ -605,3 +610,4 @@ export default function CartPage() {
     </div>
   );
 }
+

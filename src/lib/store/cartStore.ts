@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { PlaceholderProduct } from "@/lib/placeholder-data";
+import { getEffectivePrice, getEffectiveCompareAt, getSaleLabel } from "@/lib/sale-utils";
 
 export interface CartItem {
   productId: string;
@@ -15,6 +16,7 @@ export interface CartItem {
   primaryImage: string;
   stock: number;
   quantity: number;
+  saleLabel?: string;
 }
 
 interface CartState {
@@ -39,6 +41,10 @@ export const useCartStore = create<CartState>()(
         const { items } = get();
         const existing = items.find((item) => item.productId === product.id);
 
+        const effectivePrice = getEffectivePrice(product);
+        const effectiveCompareAt = getEffectiveCompareAt(product) ?? undefined;
+        const saleLabel = getSaleLabel(product) ?? undefined;
+
         if (existing) {
           const nextQty = Math.min(product.stock, existing.quantity + safeQty);
           if (nextQty === existing.quantity && existing.quantity >= product.stock) {
@@ -49,8 +55,9 @@ export const useCartStore = create<CartState>()(
               item.productId === product.id
                 ? {
                     ...item,
-                    price: product.price,
-                    compareAtPrice: product.compareAtPrice ?? undefined,
+                    price: effectivePrice,
+                    compareAtPrice: effectiveCompareAt,
+                    saleLabel,
                     stock: product.stock,
                     primaryImage: product.primaryImage,
                     quantity: nextQty,
@@ -67,11 +74,12 @@ export const useCartStore = create<CartState>()(
           name: product.name,
           sku: product.sku,
           category: product.category,
-          price: product.price,
-          compareAtPrice: product.compareAtPrice ?? undefined,
+          price: effectivePrice,
+          compareAtPrice: effectiveCompareAt,
           primaryImage: product.primaryImage,
           stock: product.stock,
           quantity: Math.min(product.stock, safeQty),
+          saleLabel,
         };
         set({ items: [newItem, ...items] });
         return { added: true };
@@ -111,24 +119,29 @@ export const useCartStore = create<CartState>()(
         const nextItems = items.map((item) => {
           const live = byId.get(item.productId);
           if (!live) return item;
+          const livePrice = getEffectivePrice(live);
+          const liveCompareAt = getEffectiveCompareAt(live) ?? undefined;
+          const liveSaleLabel = getSaleLabel(live) ?? undefined;
           const clampedQty = live.stock > 0 ? Math.min(item.quantity, live.stock) : item.quantity;
           if (
-            live.price !== item.price ||
-            live.compareAtPrice !== item.compareAtPrice ||
+            livePrice !== item.price ||
+            liveCompareAt !== item.compareAtPrice ||
             live.stock !== item.stock ||
             live.name !== item.name ||
             live.primaryImage !== item.primaryImage ||
-            clampedQty !== item.quantity
+            clampedQty !== item.quantity ||
+            liveSaleLabel !== item.saleLabel
           ) {
             changed = true;
             return {
               ...item,
               name: live.name,
-              price: live.price,
-              compareAtPrice: live.compareAtPrice ?? undefined,
+              price: livePrice,
+              compareAtPrice: liveCompareAt,
               stock: live.stock,
               primaryImage: live.primaryImage,
               quantity: clampedQty,
+              saleLabel: liveSaleLabel,
             };
           }
           return item;

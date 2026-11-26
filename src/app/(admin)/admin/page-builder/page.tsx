@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAdminStore, DEFAULT_HERO_SLIDES, HeroSlide } from "@/lib/store/adminStore";
+import { DEFAULT_ABOUT_PAGE, type AboutPageData } from "@/lib/default-data";
 import ImageUploader from "@/components/admin/ImageUploader";
 
 export default function AdminPageBuilderPage() {
@@ -37,6 +38,11 @@ export default function AdminPageBuilderPage() {
       ? settings.announcementMessages
       : ["Ships all over India & worldwide ✈️ Handcrafted in Delhi"]
   );
+  const [aboutPage, setAboutPage] = useState<AboutPageData>(
+    settings.aboutPage
+      ? { ...DEFAULT_ABOUT_PAGE, ...settings.aboutPage }
+      : DEFAULT_ABOUT_PAGE
+  );
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
 
@@ -45,6 +51,12 @@ export default function AdminPageBuilderPage() {
     const cleanedAnnouncements = announcementMessages
       .map((m) => m.trim())
       .filter((m) => m.length > 0);
+    const cleanedAbout: AboutPageData = {
+      ...aboutPage,
+      paragraphsTop: aboutPage.paragraphsTop.map((p) => p.trim()).filter(Boolean),
+      paragraphsBottom: aboutPage.paragraphsBottom.map((p) => p.trim()).filter(Boolean),
+      values: aboutPage.values.filter((v) => v.title.trim() || v.description.trim()),
+    };
     updateSettings({
       heroSlides: slides,
       heroHeadline: slides[0]?.headline || settings.heroHeadline,
@@ -54,6 +66,7 @@ export default function AdminPageBuilderPage() {
         cleanedAnnouncements.length > 0
           ? cleanedAnnouncements
           : settings.announcementMessages,
+      aboutPage: cleanedAbout,
     });
     if (cleanedAnnouncements.length > 0) {
       setAnnouncementMessages(cleanedAnnouncements);
@@ -471,6 +484,313 @@ export default function AdminPageBuilderPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Section 4: About Us Page (Content & Images) */}
+          <div className="bg-white p-6 rounded-sm border border-[#4A0612]/10 shadow-xs space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#4A0612]/10">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-[#6B1F2E]" />
+                <h2 className="font-display text-xl text-[#1E1A1A]">
+                  4. About Us Page (Content &amp; Images)
+                </h2>
+              </div>
+              <Link
+                href="/about"
+                target="_blank"
+                className="text-[11px] font-sans text-[#6B1F2E] hover:underline flex items-center gap-1"
+              >
+                <Eye className="w-3 h-3" />
+                <span>View /about</span>
+              </Link>
+            </div>
+
+            {/* Intro */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-sans">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1">
+                  Hindi Subtitle
+                </label>
+                <input
+                  type="text"
+                  value={aboutPage.hindiSubtitle}
+                  onChange={(e) => setAboutPage({ ...aboutPage, hindiSubtitle: e.target.value })}
+                  className="w-full px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1">
+                  Page Title
+                </label>
+                <input
+                  type="text"
+                  value={aboutPage.title}
+                  onChange={(e) => setAboutPage({ ...aboutPage, title: e.target.value })}
+                  className="w-full px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1">
+                  Italic Tagline
+                </label>
+                <input
+                  type="text"
+                  value={aboutPage.tagline}
+                  onChange={(e) => setAboutPage({ ...aboutPage, tagline: e.target.value })}
+                  className="w-full px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+                />
+              </div>
+            </div>
+
+            {/* Editorial Image */}
+            <div className="p-3.5 bg-[#FBF6EE]/40 border border-[#4A0612]/10 rounded-xs space-y-3">
+              <ImageUploader
+                value={aboutPage.heroImage ? [aboutPage.heroImage] : []}
+                onChange={(urls) => setAboutPage({ ...aboutPage, heroImage: urls[0] || "" })}
+                label="About Page Editorial Photo"
+                multiple={false}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-sans">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1">
+                    Image Caption / Badge
+                  </label>
+                  <input
+                    type="text"
+                    value={aboutPage.heroBadge}
+                    onChange={(e) => setAboutPage({ ...aboutPage, heroBadge: e.target.value })}
+                    placeholder="e.g. Delhi Studio • Est. 2024"
+                    className="w-full px-3 py-2 bg-white border border-[#4A0612]/15 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1">
+                    Image Alt Text
+                  </label>
+                  <input
+                    type="text"
+                    value={aboutPage.heroImageAlt}
+                    onChange={(e) => setAboutPage({ ...aboutPage, heroImageAlt: e.target.value })}
+                    className="w-full px-3 py-2 bg-white border border-[#4A0612]/15 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Story Paragraphs Top */}
+            <div className="space-y-2 font-sans">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-[#1E1A1A]">
+                  Story Paragraphs (Above Promise Box)
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAboutPage({
+                      ...aboutPage,
+                      paragraphsTop: [...aboutPage.paragraphsTop, ""],
+                    })
+                  }
+                  className="text-[11px] text-[#6B1F2E] font-medium hover:underline flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add Paragraph</span>
+                </button>
+              </div>
+              {aboutPage.paragraphsTop.map((para, idx) => (
+                <div key={idx} className="flex gap-2 items-start">
+                  <textarea
+                    rows={2}
+                    value={para}
+                    onChange={(e) => {
+                      const next = [...aboutPage.paragraphsTop];
+                      next[idx] = e.target.value;
+                      setAboutPage({ ...aboutPage, paragraphsTop: next });
+                    }}
+                    className="flex-1 px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+                  />
+                  {aboutPage.paragraphsTop.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAboutPage({
+                          ...aboutPage,
+                          paragraphsTop: aboutPage.paragraphsTop.filter((_, i) => i !== idx),
+                        })
+                      }
+                      className="p-1.5 text-red-500 hover:text-red-700"
+                      title="Remove paragraph"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Highlight Box */}
+            <div className="p-3.5 bg-[#FBF6EE]/50 border border-[#4A0612]/15 rounded-xs space-y-2.5 font-sans">
+              <label className="block text-xs font-semibold text-[#1E1A1A]">
+                Highlight Box (e.g. The Karigar Promise)
+              </label>
+              <input
+                type="text"
+                value={aboutPage.highlightTitle}
+                onChange={(e) => setAboutPage({ ...aboutPage, highlightTitle: e.target.value })}
+                placeholder="Highlight Heading"
+                className="w-full px-3 py-2 bg-white border border-[#4A0612]/15 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+              />
+              <textarea
+                rows={3}
+                value={aboutPage.highlightBody}
+                onChange={(e) => setAboutPage({ ...aboutPage, highlightBody: e.target.value })}
+                placeholder="Highlight Description"
+                className="w-full px-3 py-2 bg-white border border-[#4A0612]/15 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+              />
+            </div>
+
+            {/* Story Paragraphs Bottom */}
+            <div className="space-y-2 font-sans">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-[#1E1A1A]">
+                  Closing Paragraphs (Below Promise Box)
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAboutPage({
+                      ...aboutPage,
+                      paragraphsBottom: [...aboutPage.paragraphsBottom, ""],
+                    })
+                  }
+                  className="text-[11px] text-[#6B1F2E] font-medium hover:underline flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add Paragraph</span>
+                </button>
+              </div>
+              {aboutPage.paragraphsBottom.map((para, idx) => (
+                <div key={idx} className="flex gap-2 items-start">
+                  <textarea
+                    rows={2}
+                    value={para}
+                    onChange={(e) => {
+                      const next = [...aboutPage.paragraphsBottom];
+                      next[idx] = e.target.value;
+                      setAboutPage({ ...aboutPage, paragraphsBottom: next });
+                    }}
+                    className="flex-1 px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-xs text-xs focus:outline-none focus:border-[#6B1F2E]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAboutPage({
+                        ...aboutPage,
+                        paragraphsBottom: aboutPage.paragraphsBottom.filter((_, i) => i !== idx),
+                      })
+                    }
+                    className="p-1.5 text-red-500 hover:text-red-700"
+                    title="Remove paragraph"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Values Cards */}
+            <div className="space-y-2.5 font-sans">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-[#1E1A1A]">
+                  Brand Value Cards ({aboutPage.values.length})
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAboutPage({
+                      ...aboutPage,
+                      values: [...aboutPage.values, { title: "", description: "" }],
+                    })
+                  }
+                  className="text-[11px] text-[#6B1F2E] font-medium hover:underline flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add Card</span>
+                </button>
+              </div>
+              <div className="space-y-2">
+                {aboutPage.values.map((val, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 bg-[#FBF6EE]/40 border border-[#4A0612]/10 rounded-xs flex gap-2 items-start"
+                  >
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={val.title}
+                        onChange={(e) => {
+                          const next = [...aboutPage.values];
+                          next[idx] = { ...val, title: e.target.value };
+                          setAboutPage({ ...aboutPage, values: next });
+                        }}
+                        placeholder="Card Title"
+                        className="px-2.5 py-1.5 bg-white border border-[#4A0612]/15 rounded-xs text-xs font-medium"
+                      />
+                      <input
+                        type="text"
+                        value={val.description}
+                        onChange={(e) => {
+                          const next = [...aboutPage.values];
+                          next[idx] = { ...val, description: e.target.value };
+                          setAboutPage({ ...aboutPage, values: next });
+                        }}
+                        placeholder="Card Description"
+                        className="sm:col-span-2 px-2.5 py-1.5 bg-white border border-[#4A0612]/15 rounded-xs text-xs"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAboutPage({
+                          ...aboutPage,
+                          values: aboutPage.values.filter((_, i) => i !== idx),
+                        })
+                      }
+                      className="p-1.5 text-red-500 hover:text-red-700"
+                      title="Remove card"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* CTA */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-sans pt-2 border-t border-[#4A0612]/10">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1">
+                  Bottom Button Text
+                </label>
+                <input
+                  type="text"
+                  value={aboutPage.ctaText}
+                  onChange={(e) => setAboutPage({ ...aboutPage, ctaText: e.target.value })}
+                  className="w-full px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-xs text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1">
+                  Bottom Button Link
+                </label>
+                <input
+                  type="text"
+                  value={aboutPage.ctaLink}
+                  onChange={(e) => setAboutPage({ ...aboutPage, ctaLink: e.target.value })}
+                  className="w-full px-3 py-2 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-xs text-xs"
+                />
+              </div>
             </div>
           </div>
         </div>

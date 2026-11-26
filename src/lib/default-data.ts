@@ -47,6 +47,27 @@ export interface AdminReview {
   createdAt: string;
 }
 
+export interface AboutValueCard {
+  title: string;
+  description: string;
+}
+
+export interface AboutPageData {
+  hindiSubtitle: string;
+  title: string;
+  tagline: string;
+  heroImage: string;
+  heroImageAlt: string;
+  heroBadge: string;
+  paragraphsTop: string[];
+  highlightTitle: string;
+  highlightBody: string;
+  paragraphsBottom: string[];
+  values: AboutValueCard[];
+  ctaText: string;
+  ctaLink: string;
+}
+
 export interface SiteSettingsData {
   whatsappNumber: string;
   instagramHandle: string;
@@ -56,6 +77,7 @@ export interface SiteSettingsData {
   heroTagline: string;
   heroSlides?: HeroSlide[];
   storyPhilosophy: string;
+  aboutPage?: AboutPageData;
   splashEnabled: boolean;
   reviewsEnabled: boolean;
   wishlistEnabled: boolean;
@@ -295,6 +317,44 @@ export const DEFAULT_CATEGORIES: AdminCategory[] = [
   },
 ];
 
+export const DEFAULT_ABOUT_PAGE: AboutPageData = {
+  hindiSubtitle: "अलबेली की कहानी",
+  title: "Not So Ordinary.",
+  tagline: "Thoda hatke, poora desi.",
+  heroImage: "/images/hero-1.jpg",
+  heroImageAlt: "Albeli Delhi Studio Craft",
+  heroBadge: "Delhi Studio • Est. 2024",
+  paragraphsTop: [
+    "ALBELI was founded with a singular conviction: Indian fashion jewellery shouldn’t feel like mass-produced plastic, nor should you need to spend a small fortune at a bridal showroom just to wear something with genuine soul.",
+    "Rooted in Delhi — where Mughal grandeur meets contemporary street style — our designs celebrate women who refuse to blend into the background. \"Albeli\" means distinct, spirited, and unapologetically oneself.",
+  ],
+  highlightTitle: "The Karigar Promise",
+  highlightBody:
+    "Every piece in our catalogue begins with hand sketches in our Delhi studio. We collaborate directly with hereditary artisans specializing in repoussé brass engraving, glass polki stone setting, and traditional meenakari enamelling.",
+  paragraphsBottom: [
+    "We deliberately produce in small, curated drops rather than endless factory runs. Once a batch is claimed, we move on to new experiments. That means when you wear an Albeli piece to a wedding or dinner, you’re almost guaranteed to be the only one in the room wearing it.",
+  ],
+  values: [
+    {
+      title: "Authentic Detailing",
+      description:
+        "Heritage motifs with clean contemporary balance for maximum wearability.",
+    },
+    {
+      title: "Skin-First Materials",
+      description:
+        "Lead and nickel free alloys with protective anti-tarnish micro-sealing.",
+    },
+    {
+      title: "Direct from Delhi",
+      description:
+        "No middle-tier markups. Premium craftsmanship at honest transparent prices.",
+    },
+  ],
+  ctaText: "Explore The Collection",
+  ctaLink: "/shop",
+};
+
 export const DEFAULT_SETTINGS: SiteSettingsData = {
   whatsappNumber: "+91XXXXXXXXXX",
   instagramHandle: "albelihouse",
@@ -309,6 +369,7 @@ export const DEFAULT_SETTINGS: SiteSettingsData = {
   heroSlides: DEFAULT_HERO_SLIDES,
   storyPhilosophy:
     "Born in Old Delhi, crafted for the fearless modern desi. No middle-tier markups, no five-figure diamond prices.",
+  aboutPage: DEFAULT_ABOUT_PAGE,
   splashEnabled: true,
   reviewsEnabled: true,
   wishlistEnabled: true,

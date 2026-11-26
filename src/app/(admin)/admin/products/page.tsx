@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useAdminStore } from "@/lib/store/adminStore";
 import { formatPrice, slugify } from "@/lib/utils";
+import { isSaleActive } from "@/lib/sale-utils";
 import type { PlaceholderProduct } from "@/lib/placeholder-data";
 import ImageUploader from "@/components/admin/ImageUploader";
 
@@ -123,6 +124,11 @@ function AdminProductsContent() {
     videoUrl: "",
     badges: ["new_arrival"] as string[],
     outfitPairings: ["Saree", "Kurta Set"],
+    saleEnabled: false,
+    salePrice: 0,
+    saleStartDate: "",
+    saleEndDate: "",
+    saleLabel: "",
   });
   const [previewImageIdx, setPreviewImageIdx] = useState(0);
   const [customBadgeInput, setCustomBadgeInput] = useState("");
@@ -200,6 +206,11 @@ function AdminProductsContent() {
       videoUrl: "",
       badges: ["new_arrival"],
       outfitPairings: ["Festive Kurta", "Saree", "Sharara"],
+      saleEnabled: false,
+      salePrice: 0,
+      saleStartDate: "",
+      saleEndDate: "",
+      saleLabel: "",
     });
     setPreviewImageIdx(0);
     setModalOpen(true);
@@ -257,6 +268,11 @@ function AdminProductsContent() {
       videoUrl: p.videoUrl || "",
       badges: p.badges,
       outfitPairings: p.outfitPairings,
+      saleEnabled: p.sale?.enabled || false,
+      salePrice: p.sale?.salePricePaise ? p.sale.salePricePaise / 100 : 0,
+      saleStartDate: p.sale?.startDate || "",
+      saleEndDate: p.sale?.endDate || "",
+      saleLabel: p.sale?.label || "",
     });
     setPreviewImageIdx(0);
     setModalOpen(true);
@@ -282,6 +298,7 @@ function AdminProductsContent() {
       secondaryImage: p.secondaryImage,
       videoUrl: p.videoUrl,
       badges: p.badges,
+      sale: undefined,
       outfitPairings: p.outfitPairings,
       isPlaceholder: false,
     });
@@ -325,6 +342,13 @@ function AdminProductsContent() {
         videoUrl: formData.videoUrl || undefined,
         badges: formData.badges,
         outfitPairings: formData.outfitPairings,
+        sale: formData.saleEnabled ? {
+          enabled: true,
+          salePricePaise: Math.round(Number(formData.salePrice) * 100),
+          startDate: formData.saleStartDate,
+          endDate: formData.saleEndDate,
+          label: formData.saleLabel || undefined,
+        } : undefined,
         status: editingProduct.status || "published",
       });
       if (editingProduct.status === "archived") {
@@ -381,6 +405,13 @@ function AdminProductsContent() {
         videoUrl: formData.videoUrl || undefined,
         badges: formData.badges,
         outfitPairings: formData.outfitPairings,
+        sale: formData.saleEnabled ? {
+          enabled: true,
+          salePricePaise: Math.round(Number(formData.salePrice) * 100),
+          startDate: formData.saleStartDate,
+          endDate: formData.saleEndDate,
+          label: formData.saleLabel || undefined,
+        } : undefined,
         isPlaceholder: false,
       });
     }
@@ -865,12 +896,30 @@ function AdminProductsContent() {
                   {/* Price */}
                   <td className="py-3 px-4">
                     <span className="font-medium text-[#1E1A1A]">
-                      {formatPrice(p.price)}
+                      {formatPrice(isSaleActive(p.sale) && p.sale ? p.sale.salePricePaise : p.price)}
                     </span>
-                    {p.compareAtPrice && (
-                      <span className="text-[10px] text-[#1E1A1A]/40 line-through block">
-                        {formatPrice(p.compareAtPrice)}
-                      </span>
+                    {isSaleActive(p.sale) && p.sale ? (
+                      <>
+                        <span className="text-[10px] text-[#1E1A1A]/40 line-through block">
+                          {formatPrice(p.price)}
+                        </span>
+                        <span className="inline-block mt-0.5 px-1.5 py-0.5 bg-amber-100 text-amber-900 text-[9px] font-semibold uppercase rounded-xs">
+                          {p.sale.label || "Sale"} till {p.sale.endDate}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {p.compareAtPrice && (
+                          <span className="text-[10px] text-[#1E1A1A]/40 line-through block">
+                            {formatPrice(p.compareAtPrice)}
+                          </span>
+                        )}
+                        {p.sale?.enabled && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 bg-[#FBF6EE] text-[#6B1F2E] border border-[#4A0612]/15 text-[9px] font-medium rounded-xs">
+                            Scheduled: {p.sale.startDate} → {p.sale.endDate}
+                          </span>
+                        )}
+                      </>
                     )}
                   </td>
 
@@ -1387,6 +1436,96 @@ function AdminProductsContent() {
                         className="w-full px-3.5 py-3 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
                       />
                     </div>
+                  </div>
+
+                  {/* ── Sale / Discount Schedule ── */}
+                  <div className={`p-4 rounded-sm border space-y-3 transition-colors ${formData.saleEnabled ? "bg-amber-50/50 border-amber-300" : "bg-[#FBF6EE]/30 border-[#4A0612]/10"}`}>
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-[#1E1A1A] font-sans flex items-center gap-2">
+                        <span>🏷️ Schedule a Sale</span>
+                        {formData.saleEnabled && (
+                          <span className="text-[10px] font-medium text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded-xs">
+                            ENABLED
+                          </span>
+                        )}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, saleEnabled: !formData.saleEnabled })}
+                        aria-label="Toggle scheduled sale"
+                        className={`relative w-10 h-5 rounded-full transition-colors ${formData.saleEnabled ? "bg-[#B8923A]" : "bg-[#1E1A1A]/20"}`}
+                      >
+                        <span className={`absolute top-0.5 left-0 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${formData.saleEnabled ? "translate-x-5" : "translate-x-0.5"}`} />
+                      </button>
+                    </div>
+
+                    {formData.saleEnabled && (
+                      <div className="space-y-3 animate-in fade-in duration-200">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1 font-sans">
+                              Sale Price (₹ INR) *
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              required={formData.saleEnabled}
+                              value={formData.salePrice || ""}
+                              onChange={(e) => setFormData({ ...formData, salePrice: Number(e.target.value) })}
+                              placeholder="e.g. 999"
+                              className="w-full px-3 py-2.5 bg-white border border-amber-300 rounded-sm text-xs font-sans focus:outline-none focus:border-[#B8923A]"
+                            />
+                            {formData.salePrice > 0 && Number(formData.price) > 0 && (
+                              <span className="text-[10px] text-emerald-700 font-sans mt-0.5 block">
+                                {Math.round(((Number(formData.price) - formData.salePrice) / Number(formData.price)) * 100)}% off regular price (₹{Number(formData.price).toLocaleString("en-IN")})
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1 font-sans">
+                              Sale Banner Label (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={formData.saleLabel}
+                              onChange={(e) => setFormData({ ...formData, saleLabel: e.target.value })}
+                              placeholder="e.g. Diwali Sale, Festive Offer"
+                              className="w-full px-3 py-2.5 bg-white border border-amber-300 rounded-sm text-xs font-sans focus:outline-none focus:border-[#B8923A]"
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1 font-sans">
+                              Sale Starts (IST) *
+                            </label>
+                            <input
+                              type="date"
+                              required={formData.saleEnabled}
+                              value={formData.saleStartDate}
+                              onChange={(e) => setFormData({ ...formData, saleStartDate: e.target.value })}
+                              className="w-full px-3 py-2.5 bg-white border border-amber-300 rounded-sm text-xs font-sans focus:outline-none focus:border-[#B8923A]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-[#1E1A1A] mb-1 font-sans">
+                              Sale Ends (IST) *
+                            </label>
+                            <input
+                              type="date"
+                              required={formData.saleEnabled}
+                              min={formData.saleStartDate || undefined}
+                              value={formData.saleEndDate}
+                              onChange={(e) => setFormData({ ...formData, saleEndDate: e.target.value })}
+                              className="w-full px-3 py-2.5 bg-white border border-amber-300 rounded-sm text-xs font-sans focus:outline-none focus:border-[#B8923A]"
+                            />
+                          </div>
+                        </div>
+                        <p className="text-[10px] text-[#1E1A1A]/60 font-sans">
+                          Automatically activates on the start date and reverts to regular price after the end date. Cart &amp; Finance automatically use this sale price during the active window.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -1,15 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { Heart, MessageCircle, ShoppingBag, Check } from "lucide-react";
-import { InstagramIcon } from "@/components/ui/icons";
+import { Heart, ShoppingBag, Check } from "lucide-react";
 import { useSavedDesignsStore } from "@/lib/store/savedDesigns";
 import { useCartStore } from "@/lib/store/cartStore";
-import { useAdminStore } from "@/lib/store/adminStore";
-import { useInstagramOrderStore } from "@/lib/store/instagramOrderStore";
-import { formatPrice, siteConfig, cn } from "@/lib/utils";
+import { formatPrice, cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/useHydrated";
+import { getEffectivePrice, getEffectiveCompareAt, getSaleLabel, getSaleDiscountPercent, isSaleActive } from "@/lib/sale-utils";
 import type { PlaceholderProduct } from "@/lib/placeholder-data";
 
 interface ProductCardProps {
@@ -31,13 +29,18 @@ export function ProductCard({ product, className, priority = false }: ProductCar
   const inCartQty = useCartStore(
     (state) => state.items.find((i) => i.productId === product.id)?.quantity || 0
   );
-  const settings = useAdminStore((state) => state.settings);
-  const openInstagramOrder = useInstagramOrderStore((s) => s.openForProduct);
+
+  const refDate = mounted ? new Date() : null;
+  const effectivePrice = getEffectivePrice(product, refDate);
+  const effectiveCompareAt = getEffectiveCompareAt(product, refDate);
+  const saleLabel = getSaleLabel(product, refDate);
+  const saleActive = isSaleActive(product.sale, refDate);
+  const discountPct = getSaleDiscountPercent(product, refDate);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const res = addToCart(product, 1);
+    const res = addToCart({ ...product, price: effectivePrice, compareAtPrice: effectiveCompareAt }, 1);
     if (res.added) {
       setJustAdded(true);
       setTimeout(() => setJustAdded(false), 1500);
@@ -51,17 +54,6 @@ export function ProductCard({ product, className, priority = false }: ProductCar
     setPopHeart(true);
     setTimeout(() => setPopHeart(false), 300);
   };
-
-  const orderChannel = settings?.orderChannel || "instagram";
-  const instagramHandle = settings?.instagramHandle || siteConfig.instagramHandle;
-  const cleanNumber = (settings?.whatsappNumber || siteConfig.whatsappNumber).replace(/[^0-9]/g, "");
-
-  const whatsappMsg = encodeURIComponent(
-    `Namaste Albeli! ✨ I would like to order / enquire about the *${product.name}* (Price: ${formatPrice(product.price)}). Is this available?`
-  );
-  const whatsappUrl = `https://wa.me/${cleanNumber}?text=${whatsappMsg}`;
-  const instagramUrl = `https://ig.me/m/${instagramHandle}`;
-  const isInstagram = orderChannel === "instagram";
 
   return (
     <div
@@ -144,6 +136,11 @@ export function ProductCard({ product, className, priority = false }: ProductCar
               </span>
             );
           })}
+          {saleLabel && !product.badges.includes("sale") && (
+            <span className="px-2 py-0.5 bg-[#B8923A] text-[#1E1A1A] text-[9px] uppercase tracking-wider font-bold rounded-xs shadow-xs">
+              {saleLabel}
+            </span>
+          )}
         </div>
 
         {/* Heart / Save Design Button (Top Right, 44px min touch target on mobile) */}
@@ -192,34 +189,7 @@ export function ProductCard({ product, className, priority = false }: ProductCar
               )}
             </button>
           )}
-          {isInstagram ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openInstagramOrder(product);
-              }}
-              aria-label="Order on Instagram"
-              title="Order on Instagram"
-              className="p-2 bg-white/95 hover:bg-white text-[#6B1F2E] rounded-xs transition-colors shadow-sm cursor-pointer"
-            >
-              <InstagramIcon className="w-3.5 h-3.5" />
-            </button>
-          ) : (
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              aria-label="Order on WhatsApp"
-              title="Order on WhatsApp"
-              className="p-2 bg-white/95 hover:bg-white text-[#25D366] rounded-xs transition-colors shadow-sm"
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-            </a>
-          )}
-        </div>
+         </div>
       </Link>
 
       {/* Details info */}
@@ -256,13 +226,18 @@ export function ProductCard({ product, className, priority = false }: ProductCar
 
         {/* Price Row */}
         <div className="mt-3 pt-2.5 border-t border-[#4A0612]/5 flex items-baseline justify-between">
-          <div className="flex items-baseline gap-2">
-            <span className="font-sans font-medium text-sm sm:text-base text-[#1E1A1A]">
-              {formatPrice(product.price)}
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className={cn("font-sans font-medium text-sm sm:text-base", saleActive ? "text-[#B8923A] font-semibold" : "text-[#1E1A1A]")}>
+              {formatPrice(effectivePrice)}
             </span>
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
+            {effectiveCompareAt && effectiveCompareAt > effectivePrice && (
               <span className="font-sans text-xs text-[#1E1A1A]/40 line-through">
-                {formatPrice(product.compareAtPrice)}
+                {formatPrice(effectiveCompareAt)}
+              </span>
+            )}
+            {discountPct > 0 && (
+              <span className="text-[9px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1 py-0.5 rounded-xs">
+                {discountPct}% OFF
               </span>
             )}
           </div>
@@ -285,30 +260,7 @@ export function ProductCard({ product, className, priority = false }: ProductCar
                 <span>{justAdded ? "Added" : mounted && inCartQty > 0 ? inCartQty : "Add"}</span>
               </button>
             )}
-            {isInstagram ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  openInstagramOrder(product);
-                }}
-                aria-label="Order on Instagram"
-                className="text-[#6B1F2E] p-1 transition-colors cursor-pointer"
-              >
-                <InstagramIcon className="w-4 h-4 text-[#6B1F2E]" />
-              </button>
-            ) : (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Order on WhatsApp"
-                className="text-[#6B1F2E] p-1 transition-colors"
-              >
-                <MessageCircle className="w-4 h-4 text-[#25D366]" />
-              </a>
-            )}
+
           </div>
         </div>
       </div>

@@ -27,6 +27,7 @@ import {
   parsePastedSalesRows,
   type ParsedPasteSaleRow,
 } from "@/lib/finance-formulas";
+import { getEffectivePriceAtDate } from "@/lib/sale-utils";
 import { cn } from "@/lib/utils";
 
 interface SaleItemRow {
@@ -146,18 +147,18 @@ function SalesSheetContent() {
       notes: `Converted from enquiry ${enqId}`,
     }));
     if (matched) {
-      setNewItems([{ product_id: matched.id, quantity: 1, selling_price_inr: String(matched.price / 100) }]);
+      setNewItems([{ product_id: matched.id, quantity: 1, selling_price_inr: String(getEffectivePriceAtDate(matched, newSale.sale_date) / 100) }]);
     }
     setMobileAddOpen(true);
-  }, [searchParams, products]);
+  }, [searchParams, products, newSale.sale_date]);
 
   // Set default product on first load
   useEffect(() => {
     if (products.length > 0 && !newItems[0]?.product_id) {
       const first = products[0];
-      setNewItems([{ product_id: first.id, quantity: 1, selling_price_inr: String(first.price / 100) }]);
+      setNewItems([{ product_id: first.id, quantity: 1, selling_price_inr: String(getEffectivePriceAtDate(first, newSale.sale_date) / 100) }]);
     }
-  }, [products, newItems]);
+  }, [products, newItems, newSale.sale_date]);
 
   const loadSales = useCallback(async () => {
     setLoading(true);
@@ -801,7 +802,7 @@ function SalesSheetContent() {
                         ? {
                           ...row,
                           product_id: e.target.value,
-                          selling_price_inr: p ? String(p.price / 100) : row.selling_price_inr,
+                          selling_price_inr: p ? String(getEffectivePriceAtDate(p, newSale.sale_date) / 100) : row.selling_price_inr,
                         }
                         : row
                     )
@@ -867,7 +868,7 @@ function SalesSheetContent() {
             const first = products[0];
             setNewItems((prev) => [
               ...prev,
-              { product_id: first?.id || "", quantity: 1, selling_price_inr: first ? String(first.price / 100) : "" },
+              { product_id: first?.id || "", quantity: 1, selling_price_inr: first ? String(getEffectivePriceAtDate(first, newSale.sale_date) / 100) : "" },
             ]);
           }}
           className="text-[11px] text-[#6B1F2E] font-medium hover:underline"

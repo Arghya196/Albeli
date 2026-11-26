@@ -12,8 +12,9 @@ import {
   AlertCircle,
   ExternalLink,
 } from "lucide-react";
-import { useAdminStore, type AdminReview, type SiteSettingsData } from "@/lib/store/adminStore";
-import { PlaceholderProduct } from "@/lib/placeholder-data";
+import { useAdminStore, DEFAULT_SETTINGS, DEFAULT_REVIEWS, type AdminReview, type SiteSettingsData } from "@/lib/store/adminStore";
+import { PLACEHOLDER_PRODUCTS, PlaceholderProduct } from "@/lib/placeholder-data";
+import { useHydrated } from "@/lib/useHydrated";
 import { formatPrice } from "@/lib/utils";
 
 /* ── Dynamic Onboarding Checklist ── */
@@ -107,6 +108,7 @@ function OnboardingChecklist({
               ? "text-emerald-700 bg-emerald-50"
               : "text-[#6B1F2E] bg-[#6B1F2E]/10"
           }`}
+          suppressHydrationWarning
         >
           {doneCount} of {items.length}
         </span>
@@ -156,7 +158,17 @@ function OnboardingChecklist({
 }
 
 export default function AdminDashboardPage() {
-  const { products, enquiries, deleteAllPlaceholders } = useAdminStore();
+  const mounted = useHydrated();
+  const storeProducts = useAdminStore((s) => s.products);
+  const storeEnquiries = useAdminStore((s) => s.enquiries);
+  const storeSettings = useAdminStore((s) => s.settings);
+  const storeReviews = useAdminStore((s) => s.reviews);
+  const deleteAllPlaceholders = useAdminStore((s) => s.deleteAllPlaceholders);
+
+  const products = mounted ? storeProducts : PLACEHOLDER_PRODUCTS;
+  const enquiries = mounted ? storeEnquiries : [];
+  const settings = mounted ? storeSettings : DEFAULT_SETTINGS;
+  const reviews = mounted ? storeReviews : DEFAULT_REVIEWS;
 
   const placeholderCount = products.filter((p) => p.isPlaceholder).length;
   const newEnquiriesCount = enquiries.filter((e) => e.status === "new").length;
@@ -275,7 +287,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Onboarding Checklist for Brand Owner */}
-      <OnboardingChecklist products={products} enquiries={enquiries} settings={useAdminStore.getState().settings} reviews={useAdminStore.getState().reviews} />
+      <OnboardingChecklist products={products} enquiries={enquiries} settings={settings} reviews={reviews} />
 
       {/* Recent Enquiries & Top Designs Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

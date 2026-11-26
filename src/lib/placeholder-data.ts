@@ -3,6 +3,14 @@
 // ═══════════════════════════════════════════════
 // Used for local static development and database fallback.
 
+export interface ProductSale {
+  enabled: boolean;
+  salePricePaise: number;       // the sale price in paise
+  startDate: string;            // ISO date string (e.g. "2026-12-01")
+  endDate: string;              // ISO date string (e.g. "2026-12-31")
+  label?: string;               // optional custom label e.g. "Diwali Sale", defaults to "SALE"
+}
+
 export interface PlaceholderProduct {
   id: string;
   name: string;
@@ -28,6 +36,7 @@ export interface PlaceholderProduct {
   images?: string[];
   videoUrl?: string;
   status?: "published" | "archived" | "draft" | "scheduled";
+  sale?: ProductSale;           // optional time-bound sale
   isPlaceholder: boolean;
 }
 

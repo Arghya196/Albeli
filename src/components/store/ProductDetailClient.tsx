@@ -30,6 +30,7 @@ import { useAdminStore } from "@/lib/store/adminStore";
 import { useInstagramOrderStore } from "@/lib/store/instagramOrderStore";
 import { formatPrice, siteConfig, cn } from "@/lib/utils";
 import { useHydrated } from "@/lib/useHydrated";
+import { getEffectivePrice, getEffectiveCompareAt, getSaleLabel, getSaleDiscountPercent, getSaleRemainingDays, isSaleActive } from "@/lib/sale-utils";
 
 export function ProductDetailClient({ slug }: { slug: string }) {
   const adminProducts = useAdminStore((s) => s.products);
@@ -90,8 +91,16 @@ export function ProductDetailClient({ slug }: { slug: string }) {
   const [cartQty, setCartQty] = useState(1);
   const [justAddedToCart, setJustAddedToCart] = useState(false);
 
+  const refDate = mounted ? new Date() : null;
+  const effectivePrice = getEffectivePrice(product, refDate);
+  const effectiveCompareAt = getEffectiveCompareAt(product, refDate);
+  const saleLabel = getSaleLabel(product, refDate);
+  const saleActive = isSaleActive(product.sale, refDate);
+  const discountPct = getSaleDiscountPercent(product, refDate);
+  const saleRemainingDays = getSaleRemainingDays(product.sale, refDate);
+
   const handleAddToCart = () => {
-    const res = addToCart(product, cartQty);
+    const res = addToCart({ ...product, price: effectivePrice, compareAtPrice: effectiveCompareAt }, cartQty);
     if (res.added) {
       setJustAddedToCart(true);
       setTimeout(() => setJustAddedToCart(false), 3000);
@@ -110,13 +119,13 @@ export function ProductDetailClient({ slug }: { slug: string }) {
 
   // Pre-filled WhatsApp message
   const whatsappOrderMsg = encodeURIComponent(
-    `Namaste Albeli! ✨ I would like to order this design:\n\n*${product.name}*\nPrice: ${formatPrice(product.price)}\nSKU: ${product.sku}\nLink: ${currentUrl}\n\nPlease let me know how to proceed with payment and delivery details!`
+    `Namaste Albeli! ✨ I would like to order this design:\n\n*${product.name}*\nPrice: ${formatPrice(effectivePrice)}${saleLabel ? ` (${saleLabel})` : ""}\nSKU: ${product.sku}\nLink: ${currentUrl}\n\nPlease let me know how to proceed with payment and delivery details!`
   );
   const whatsappUrl = `https://wa.me/${cleanNumber}?text=${whatsappOrderMsg}`;
 
   // Pre-filled Instagram DM
   const instagramOrderMsg = encodeURIComponent(
-    `Namaste Albeli! ✨ I would like to order: ${product.name} (${formatPrice(product.price)}, SKU: ${product.sku}). Link: ${currentUrl}`
+    `Namaste Albeli! ✨ I would like to order: ${product.name} (${formatPrice(effectivePrice)}${saleLabel ? ` - ${saleLabel}` : ""}, SKU: ${product.sku}). Link: ${currentUrl}`
   );
   const instagramDmUrl = `https://ig.me/m/${instagramHandle}?text=${instagramOrderMsg}`;
 
@@ -182,7 +191,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
       "@type": "Offer",
       url: currentUrl,
       priceCurrency: "INR",
-      price: product.price,
+      price: effectivePrice,
       availability: product.stock > 0
         ? "https://schema.org/InStock"
         : "https://schema.org/PreOrder",
@@ -437,14 +446,40 @@ export function ProductDetailClient({ slug }: { slug: string }) {
             {product.name}
           </h1>
 
+          {/* Sale Banner */}
+          {saleActive && saleLabel && (
+            <div className="mb-3 p-2.5 bg-gradient-to-r from-[#B8923A]/20 via-[#FBF6EE] to-[#B8923A]/10 border border-[#B8923A]/40 rounded-sm flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 bg-[#B8923A] text-[#1E1A1A] text-[10px] font-sans font-bold uppercase tracking-wider rounded-xs">
+                  {saleLabel}
+                </span>
+                {discountPct > 0 && (
+                  <span className="text-xs font-sans font-semibold text-emerald-800">
+                    Save {discountPct}%
+                  </span>
+                )}
+              </div>
+              {saleRemainingDays > 0 && (
+                <span className="text-[11px] font-sans text-[#6B1F2E] font-medium">
+                  Ends in {saleRemainingDays} {saleRemainingDays === 1 ? "day" : "days"}
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Price */}
-          <div className="flex items-baseline gap-2.5 mb-3 sm:mb-4 pb-3 border-b border-[#4A0612]/10">
-            <span className="font-sans text-xl sm:text-2xl font-semibold text-[#1E1A1A]">
-              {formatPrice(product.price)}
+          <div className="flex items-baseline gap-2.5 mb-3 sm:mb-4 pb-3 border-b border-[#4A0612]/10 flex-wrap">
+            <span className={cn("font-sans text-xl sm:text-2xl font-semibold", saleActive ? "text-[#B8923A]" : "text-[#1E1A1A]")}>
+              {formatPrice(effectivePrice)}
             </span>
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
+            {effectiveCompareAt && effectiveCompareAt > effectivePrice && (
               <span className="font-sans text-sm text-[#1E1A1A]/40 line-through">
-                {formatPrice(product.compareAtPrice)}
+                {formatPrice(effectiveCompareAt)}
+              </span>
+            )}
+            {discountPct > 0 && (
+              <span className="text-[11px] font-sans font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-xs">
+                {discountPct}% OFF
               </span>
             )}
             <span className="text-[10px] text-[#1E1A1A]/50 font-sans ml-1">

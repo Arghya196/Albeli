@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+
 import { usePathname } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/icons";
@@ -27,18 +27,18 @@ export function WhatsAppButton() {
     "Namaste Albeli! ✨ I was exploring your jewellery collection and would love to enquire about designs."
   );
   const whatsappUrl = `https://wa.me/${cleanNumber}?text=${whatsappMsg}`;
-  const instagramUrl = `https://ig.me/m/${instagramHandle}`;
+  const instagramProfileUrl = `https://www.instagram.com/${instagramHandle.replace(/^@/, "")}/`;
 
-  // If set to Instagram DM (the new default requested)
+  // If set to Instagram (opens Albeli's Instagram profile page)
   if (orderChannel === "instagram") {
     return (
-      <aside aria-label="Instagram Order Support">
+      <aside aria-label="Albeli on Instagram">
         <a
-          href={instagramUrl}
+          href={instagramProfileUrl}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Order on Instagram DM"
-          title="Chat with Albeli on Instagram"
+          aria-label="Visit Albeli on Instagram"
+          title="Visit Albeli on Instagram"
           className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-6 sm:right-6 z-40 w-12 h-12 rounded-full bg-[#4A0612] hover:bg-[#6B1F2E] text-[#FCEDEA] shadow-lg transition-all duration-300 flex items-center justify-center border border-[#FCEDEA]/20 active:scale-95 touch-target hover:scale-105"
         >
           <InstagramIcon className="w-5 h-5 text-[#FCEDEA]" />
@@ -50,13 +50,13 @@ export function WhatsAppButton() {
   // If set to Both channels
   if (orderChannel === "both") {
     return (
-      <aside aria-label="Order Support" className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col gap-2.5">
+      <aside aria-label="Social & Support" className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col gap-2.5">
         <a
-          href={instagramUrl}
+          href={instagramProfileUrl}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Order on Instagram DM"
-          title="Chat on Instagram"
+          aria-label="Visit Albeli on Instagram"
+          title="Visit Albeli on Instagram"
           className="w-11 h-11 rounded-full bg-[#4A0612] hover:bg-[#6B1F2E] text-[#FCEDEA] shadow-md transition-all duration-300 flex items-center justify-center border border-[#FCEDEA]/20 active:scale-95 touch-target"
         >
           <InstagramIcon className="w-4 h-4 text-[#FCEDEA]" />

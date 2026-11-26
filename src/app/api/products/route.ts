@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/db";
-import { PLACEHOLDER_PRODUCTS, type PlaceholderProduct } from "@/lib/placeholder-data";
+import { PLACEHOLDER_PRODUCTS, type PlaceholderProduct, type ProductSale } from "@/lib/placeholder-data";
 import { slugify } from "@/lib/utils";
 
 interface DbProductRow {
@@ -29,6 +29,7 @@ interface DbProductRow {
   shipping_info: string | null;
   video_url?: string | null;
   status: string;
+  sale?: ProductSale | null;
   is_placeholder: boolean;
   deleted_at: string | null;
   created_at: string;
@@ -68,6 +69,7 @@ function mapDbRowToProduct(row: DbProductRow): PlaceholderProduct & { deletedAt?
     shippingInfo: row.shipping_info || "",
     videoUrl: row.video_url || undefined,
     status: (row.status as PlaceholderProduct["status"]) || "published",
+    sale: row.sale && typeof row.sale === "object" ? row.sale : undefined,
     isPlaceholder: Boolean(row.is_placeholder),
     deletedAt: row.deleted_at,
   };
@@ -104,6 +106,7 @@ function mapProductToDbRow(p: Partial<PlaceholderProduct> & { id?: string; name:
     shipping_info: p.shippingInfo || "",
     video_url: p.videoUrl || null,
     status: p.status || "published",
+    sale: p.sale ?? null,
     is_placeholder: false,
     updated_at: new Date().toISOString(),
   };
@@ -195,9 +198,11 @@ export async function GET(req: Request) {
       });
     }
 
+    const saleSupported = data.length === 0 ? true : Object.prototype.hasOwnProperty.call(data[0], "sale");
     const mapped = (data as unknown as DbProductRow[]).map(mapDbRowToProduct);
     return NextResponse.json({
       products: mapped,
+      saleSupported,
       source: "database",
     });
   } catch (err: unknown) {
@@ -219,11 +224,23 @@ export async function POST(req: Request) {
     }
 
     const dbRow = mapProductToDbRow(body);
-    const { data, error } = await supabaseAdmin
+    let { data, error } = await supabaseAdmin
       .from("products")
       .upsert(dbRow)
       .select()
       .single();
+
+    if (error?.message?.includes("sale")) {
+      const { sale: _omitSale, ...rowWithoutSale } = dbRow;
+      void _omitSale;
+      const retry = await supabaseAdmin
+        .from("products")
+        .upsert(rowWithoutSale)
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       console.error("Supabase upsert error:", error);

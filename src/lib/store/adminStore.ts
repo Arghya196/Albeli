@@ -506,7 +506,20 @@ export const useAdminStore = create<AdminState>()(
           if (pRes.ok) {
             const pData = await pRes.json();
             if (pData.source === "database" && Array.isArray(pData.products)) {
-              set({ products: pData.products });
+              const incoming: PlaceholderProduct[] = pData.products;
+              if (pData.saleSupported === false) {
+                const localSaleById = new Map(
+                  get().products.filter((p) => p.sale).map((p) => [p.id, p.sale])
+                );
+                set({
+                  products: incoming.map((p) => ({
+                    ...p,
+                    sale: p.sale ?? localSaleById.get(p.id),
+                  })),
+                });
+              } else {
+                set({ products: incoming });
+              }
             }
           }
           if (cRes.ok) {

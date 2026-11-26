@@ -15,6 +15,7 @@ export async function generateStaticParams() {
 }
 
 async function getPostBySlug(slug: string): Promise<BlogPostItem | null> {
+  "use cache";
   try {
     const { data, error } = await supabaseAdmin
       .from("blog_posts")

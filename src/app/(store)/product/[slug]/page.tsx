@@ -12,6 +12,41 @@ export function generateStaticParams() {
   }));
 }
 
+async function fetchProductForMeta(slug: string) {
+  "use cache";
+  try {
+    const { data } = await supabaseAdmin
+      .from("products")
+      .select("*")
+      .eq("slug", slug)
+      .is("deleted_at", null)
+      .single();
+
+    if (data) {
+      return {
+        id: data.id,
+        name: data.name,
+        slug: data.slug,
+        description: data.description || "",
+        price: Number(data.price) || 0,
+        compareAtPrice: data.compare_at_price ? Number(data.compare_at_price) : null,
+        stock: Number(data.stock) || 0,
+        sku: data.sku || "",
+        category: data.category || "Earrings",
+        categorySlug: data.category_slug || "earrings",
+        primaryImage: data.primary_image || "/images/product-1-a.jpg",
+        secondaryImage: data.secondary_image || "/images/product-1-b.jpg",
+        badges: ["new_arrival"],
+        outfitPairings: [],
+        materialsCare: data.materials_care || "",
+        shippingInfo: data.shipping_info || "",
+        isPlaceholder: false,
+      };
+    }
+  } catch {}
+  return undefined;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -21,36 +56,7 @@ export async function generateMetadata({
   let product = PLACEHOLDER_PRODUCTS.find((p) => p.slug === slug);
 
   if (!product) {
-    try {
-      const { data } = await supabaseAdmin
-        .from("products")
-        .select("*")
-        .eq("slug", slug)
-        .is("deleted_at", null)
-        .single();
-
-      if (data) {
-        product = {
-          id: data.id,
-          name: data.name,
-          slug: data.slug,
-          description: data.description || "",
-          price: Number(data.price) || 0,
-          compareAtPrice: data.compare_at_price ? Number(data.compare_at_price) : null,
-          stock: Number(data.stock) || 0,
-          sku: data.sku || "",
-          category: data.category || "Earrings",
-          categorySlug: data.category_slug || "earrings",
-          primaryImage: data.primary_image || "/images/product-1-a.jpg",
-          secondaryImage: data.secondary_image || "/images/product-1-b.jpg",
-          badges: ["new_arrival"],
-          outfitPairings: [],
-          materialsCare: data.materials_care || "",
-          shippingInfo: data.shipping_info || "",
-          isPlaceholder: false,
-        };
-      }
-    } catch {}
+    product = await fetchProductForMeta(slug);
   }
 
   if (!product) {
