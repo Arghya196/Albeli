@@ -23,26 +23,33 @@ export default function AdminMediaPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [toastMsg, setToastMsg] = useState("");
+  const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null);
   const [showUploader, setShowUploader] = useState(false);
   const [tableExists, setTableExists] = useState(true);
   const [editingAsset, setEditingAsset] = useState<MediaAssetRecord | null>(null);
   const [editAlt, setEditAlt] = useState("");
+  const [confirmDeleteAsset, setConfirmDeleteAsset] = useState<MediaAssetRecord | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(""), 3000);
+  const showToast = (msg: string, type: "success" | "error" = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), type === "error" ? 5000 : 3000);
   };
 
   const loadAssets = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/media?q=${encodeURIComponent(search)}`);
+      const res = await fetch(`/api/media?q=${encodeURIComponent(search)}`, {
+        cache: "no-store",
+        credentials: "include",
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (data.error?.includes("media_assets") || data.error?.includes("schema cache")) {
           setTableExists(false);
           setAssets([]);
+        } else if (data.error) {
+          showToast(data.error, "error");
         }
         return;
       }
@@ -56,22 +63,30 @@ export default function AdminMediaPage() {
   }, [search]);
 
   useEffect(() => {
-    loadAssets();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadAssets();
   }, [loadAssets]);
 
   const handleDelete = async (asset: MediaAssetRecord) => {
-    if (!window.confirm(`Delete "${asset.filename}"? This cannot be undone.`)) return;
+    setDeletingId(asset.id);
     try {
-      const res = await fetch(`/api/media?id=${encodeURIComponent(asset.id)}`, { method: "DELETE" });
+      const res = await fetch(`/api/media?id=${encodeURIComponent(asset.id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast(data.error || "Could not delete this image.");
+        showToast(data.error || "Could not delete this image.", "error");
         return;
       }
       setAssets((prev) => prev.filter((a) => a.id !== asset.id));
+      setConfirmDeleteAsset(null);
+      if (editingAsset?.id === asset.id) setEditingAsset(null);
       showToast(`Deleted "${asset.filename}"`);
     } catch {
-      showToast("Could not delete this image.");
+      showToast("Could not delete this image.", "error");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -85,10 +100,21 @@ export default function AdminMediaPage() {
   return (
     <div className="space-y-8">
       {/* Toast */}
-      {toastMsg && (
-        <div className="fixed top-6 right-6 z-50 bg-[#4A0612] text-[#FCEDEA] px-4 py-2.5 rounded-sm shadow-xl flex items-center gap-2 text-xs font-sans animate-in slide-in-from-top duration-200">
-          <CheckCircle2 className="w-4 h-4 text-[#25D366]" />
-          <span>{toastMsg}</span>
+      {toast && (
+        <div
+          className={cn(
+            "fixed top-6 right-6 z-50 px-4 py-2.5 rounded-sm shadow-xl flex items-center gap-2 text-xs font-sans animate-in slide-in-from-top duration-200",
+            toast.type === "error"
+              ? "bg-red-900 text-white"
+              : "bg-[#4A0612] text-[#FCEDEA]"
+          )}
+        >
+          {toast.type === "error" ? (
+            <AlertCircle className="w-4 h-4 text-red-200 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-[#25D366] shrink-0" />
+          )}
+          <span>{toast.msg}</span>
         </div>
       )}
 
@@ -285,8 +311,9 @@ export default function AdminMediaPage() {
                     <ImageIcon className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    onClick={() => void handleDelete(asset)}
-                    className="p-2 bg-white/90 rounded-full text-red-700 hover:bg-white"
+                    onClick={() => setConfirmDeleteAsset(asset)}
+                    disabled={deletingId === asset.id}
+                    className="p-2 bg-white/90 rounded-full text-red-700 hover:bg-white disabled:opacity-50"
                     title="Delete"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -354,8 +381,9 @@ export default function AdminMediaPage() {
                         <Copy className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => void handleDelete(asset)}
-                        className="p-1.5 text-red-500 hover:text-red-700"
+                        onClick={() => setConfirmDeleteAsset(asset)}
+                        disabled={deletingId === asset.id}
+                        className="p-1.5 text-red-500 hover:text-red-700 disabled:opacity-50"
                         title="Delete"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -429,11 +457,9 @@ export default function AdminMediaPage() {
 
             <div className="pt-4 mt-4 border-t border-[#4A0612]/10 flex justify-between">
               <button
-                onClick={() => {
-                  void handleDelete(editingAsset);
-                  setEditingAsset(null);
-                }}
-                className="px-3 py-2 text-xs text-red-700 border border-red-200 rounded-sm hover:bg-red-50"
+                onClick={() => setConfirmDeleteAsset(editingAsset)}
+                disabled={deletingId === editingAsset.id}
+                className="px-3 py-2 text-xs text-red-700 border border-red-200 rounded-sm hover:bg-red-50 disabled:opacity-50"
               >
                 Delete Image
               </button>
@@ -442,6 +468,42 @@ export default function AdminMediaPage() {
                 className="px-4 py-2 bg-[#4A0612] text-white text-xs rounded-sm hover:bg-[#6B1F2E]"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirmation modal */}
+      {confirmDeleteAsset && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/45"
+            onClick={() => {
+              if (!deletingId) setConfirmDeleteAsset(null);
+            }}
+          />
+          <div className="relative w-full max-w-sm bg-white rounded-sm shadow-2xl p-5 z-10 border border-[#4A0612]/15 font-sans">
+            <h3 className="font-display text-xl text-[#1E1A1A] mb-1.5">Delete Image?</h3>
+            <p className="text-xs text-[#1E1A1A]/70 mb-4">
+              Are you sure you want to permanently delete{" "}
+              <span className="font-semibold text-[#1E1A1A]">{confirmDeleteAsset.filename}</span>? This cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => setConfirmDeleteAsset(null)}
+                disabled={deletingId === confirmDeleteAsset.id}
+                className="px-3.5 py-2 text-xs text-[#1E1A1A]/70 border border-[#4A0612]/15 rounded-sm hover:bg-[#FBF6EE] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void handleDelete(confirmDeleteAsset)}
+                disabled={deletingId === confirmDeleteAsset.id}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-red-700 hover:bg-red-800 text-white text-xs font-medium rounded-sm disabled:opacity-50"
+              >
+                {deletingId === confirmDeleteAsset.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{deletingId === confirmDeleteAsset.id ? "Deleting…" : "Delete"}</span>
               </button>
             </div>
           </div>

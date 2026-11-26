@@ -32,7 +32,10 @@ export async function GET(request: Request) {
       }
       throw new Error(result.error.message);
     }
-    return NextResponse.json({ assets: (result.data || []) as MediaAssetRecord[] });
+    return NextResponse.json(
+      { assets: (result.data || []) as MediaAssetRecord[] },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load media library.";
     return NextResponse.json({ error: message }, { status: message.includes("authentication") ? 401 : 400 });
@@ -53,8 +56,22 @@ export async function DELETE(request: Request) {
     }
     const paths = [found.data.storage_path].filter(Boolean);
     const variants = found.data.variants && typeof found.data.variants === "object" ? Object.values(found.data.variants) : [];
-    const storagePaths = [...paths, ...variants].map((value) => String(value).split(`/storage/v1/object/public/${MEDIA_BUCKET}/`)[1] || String(value));
-    if (storagePaths.length) await supabaseAdmin.storage.from(MEDIA_BUCKET).remove(storagePaths);
+    const storagePaths = Array.from(
+      new Set(
+        [...paths, ...variants]
+          .map((value) => {
+            const raw = String(value);
+            return raw.split(`/storage/v1/object/public/${MEDIA_BUCKET}/`)[1] || raw;
+          })
+          .filter(Boolean)
+      )
+    );
+    if (storagePaths.length) {
+      const storageRemoved = await supabaseAdmin.storage.from(MEDIA_BUCKET).remove(storagePaths);
+      if (storageRemoved.error) {
+        console.warn("Storage remove warning:", storageRemoved.error.message);
+      }
+    }
     const removed = await (db.from("media_assets").delete().eq("id", id) as unknown as Promise<{ error: { message: string } | null }>);
     if (removed.error) throw new Error(removed.error.message);
     return NextResponse.json({ success: true, id });

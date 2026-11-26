@@ -5,7 +5,7 @@ import net from "net";
 import path from "path";
 import sharp from "sharp";
 import { supabaseAdmin } from "@/lib/supabase/db";
-import { verifyAdminSessionToken, ADMIN_COOKIE_NAME, DEV_COOKIE_NAME } from "@/lib/auth";
+import { verifyAdminSessionToken, ADMIN_COOKIE_NAME, DEV_COOKIE_NAME, getCurrentUser, isAdmin } from "@/lib/auth";
 import {
   assertImageSize,
   detectImageType,
@@ -24,9 +24,16 @@ export async function requireMediaAdmin() {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
   const devCookie = cookieStore.get(DEV_COOKIE_NAME)?.value;
-  if (!verifyAdminSessionToken(token) && devCookie !== "true") {
-    throw new Error("Admin authentication is required.");
+  if (verifyAdminSessionToken(token) || devCookie === "true") {
+    return;
   }
+
+  const user = await getCurrentUser();
+  if (user && isAdmin(user)) {
+    return;
+  }
+
+  throw new Error("Admin authentication is required.");
 }
 
 function extensionForName(name: string) {
