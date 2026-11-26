@@ -60,11 +60,9 @@ function mapDbRowToProduct(row: DbProductRow): PlaceholderProduct & { deletedAt?
     primaryImage: primary,
     secondaryImage: secondary,
     images,
-    badges: (Array.isArray(row.badges) && row.badges.length > 0
-      ? row.badges.filter((b): b is "best_seller" | "new_arrival" | "sale" =>
-          ["best_seller", "new_arrival", "sale"].includes(b)
-        )
-      : ["new_arrival"]) as ("best_seller" | "new_arrival" | "sale")[],
+    badges: Array.isArray(row.badges)
+      ? row.badges.map((b) => String(b).trim()).filter(Boolean)
+      : ["new_arrival"],
     outfitPairings: Array.isArray(row.outfit_pairings) ? row.outfit_pairings : [],
     materialsCare: row.materials_care || "",
     shippingInfo: row.shipping_info || "",
@@ -100,7 +98,7 @@ function mapProductToDbRow(p: Partial<PlaceholderProduct> & { id?: string; name:
     primary_image: primaryImg,
     secondary_image: secondaryImg,
     images: images,
-    badges: p.badges || ["new_arrival"],
+    badges: Array.isArray(p.badges) ? p.badges : ["new_arrival"],
     outfit_pairings: p.outfitPairings || [],
     materials_care: p.materialsCare || "",
     shipping_info: p.shippingInfo || "",

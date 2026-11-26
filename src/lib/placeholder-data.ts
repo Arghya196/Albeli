@@ -19,7 +19,7 @@ export interface PlaceholderProduct {
   categorySlug: string;
   subcategory?: string;
   subcategorySlug?: string;
-  badges: ("best_seller" | "new_arrival" | "sale")[];
+  badges: string[];
   outfitPairings: string[];
   materialsCare: string;
   shippingInfo: string;

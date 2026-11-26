@@ -89,7 +89,7 @@ async function getLiveProducts(): Promise<PlaceholderProduct[]> {
           primaryImage: primary,
           secondaryImage: secondary,
           images: imgs.length > 0 ? imgs : [primary, secondary],
-          badges: (Array.isArray(row.badges) ? row.badges : ["new_arrival"]) as ("best_seller" | "new_arrival" | "sale")[],
+          badges: Array.isArray(row.badges) ? row.badges.map(String) : ["new_arrival"],
           outfitPairings: Array.isArray(row.outfit_pairings) ? (row.outfit_pairings as string[]) : [],
           materialsCare: String(row.materials_care || ""),
           shippingInfo: String(row.shipping_info || ""),

@@ -334,7 +334,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
                   key={badge}
                   className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-[#4A0612] text-[#FCEDEA] text-[9px] sm:text-[10px] font-semibold tracking-wider uppercase rounded-xs"
                 >
-                  {badge.replace("_", " ")}
+                  {badge.replace(/_/g, " ")}
                 </span>
               ))}
             </div>

@@ -119,7 +119,14 @@ export function ProductCard({ product, className, priority = false }: ProductCar
                 </span>
               );
             }
-            return null;
+            return (
+              <span
+                key={badge}
+                className="px-2 py-0.5 bg-[#4A0612] text-[#FCEDEA] text-[9px] uppercase tracking-wider font-semibold rounded-xs shadow-xs"
+              >
+                {badge.replace(/_/g, " ")}
+              </span>
+            );
           })}
         </div>
 

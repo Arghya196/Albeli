@@ -121,10 +121,35 @@ function AdminProductsContent() {
     primaryAlt: "",
     secondaryAlt: "",
     videoUrl: "",
-    badges: ["new_arrival"] as ("best_seller" | "new_arrival" | "sale")[],
+    badges: ["new_arrival"] as string[],
     outfitPairings: ["Saree", "Kurta Set"],
   });
   const [previewImageIdx, setPreviewImageIdx] = useState(0);
+  const [customBadgeInput, setCustomBadgeInput] = useState("");
+
+  const toggleBadge = (badge: string) => {
+    setFormData((prev) => {
+      const exists = prev.badges.includes(badge);
+      return {
+        ...prev,
+        badges: exists
+          ? prev.badges.filter((b) => b !== badge)
+          : [...prev.badges, badge],
+      };
+    });
+  };
+
+  const handleAddCustomBadge = () => {
+    const clean = customBadgeInput.trim();
+    if (!clean) return;
+    if (!formData.badges.some((b) => b.toLowerCase() === clean.toLowerCase())) {
+      setFormData((prev) => ({
+        ...prev,
+        badges: [...prev.badges, clean],
+      }));
+    }
+    setCustomBadgeInput("");
+  };
 
   const handleOpenAdd = (defaultCat?: string, defaultSub?: string) => {
     setEditingProduct(null);
@@ -939,7 +964,7 @@ function AdminProductsContent() {
                           key={b}
                           className="px-1.5 py-0.5 bg-[#4A0612]/5 text-[#6B1F2E] text-[9px] font-medium rounded-xs uppercase tracking-wider"
                         >
-                          {b.replace("_", " ")}
+                          {b.replace(/_/g, " ")}
                         </span>
                       ))}
                     </div>
@@ -1460,6 +1485,94 @@ function AdminProductsContent() {
                       onChange={(e) => setFormData({ ...formData, materialsCare: e.target.value })}
                       className="w-full px-3.5 py-2.5 bg-[#FBF6EE]/40 border border-[#4A0612]/20 rounded-sm text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
                     />
+                  </div>
+
+                  {/* Product Badges */}
+                  <div className="p-3.5 bg-[#FBF6EE]/50 border border-[#4A0612]/15 rounded-sm space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-xs font-semibold text-[#1E1A1A] font-sans">
+                        Product Badges
+                      </label>
+                      <span className="text-[10px] text-[#1E1A1A]/50 font-sans">
+                        Shown on product card &amp; detail page
+                      </span>
+                    </div>
+
+                    {/* Quick Presets */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { key: "new_arrival", label: "New Arrival" },
+                        { key: "best_seller", label: "Best Seller" },
+                        { key: "sale", label: "Sale" },
+                      ].map((preset) => {
+                        const active = formData.badges.includes(preset.key);
+                        return (
+                          <button
+                            key={preset.key}
+                            type="button"
+                            onClick={() => toggleBadge(preset.key)}
+                            className={`px-2.5 py-1 text-[11px] font-sans font-medium rounded-xs border transition-colors ${
+                              active
+                                ? "bg-[#4A0612] text-[#FCEDEA] border-[#4A0612]"
+                                : "bg-white text-[#1E1A1A]/70 border-[#4A0612]/20 hover:border-[#4A0612]/50"
+                            }`}
+                          >
+                            {active ? "✓ " : "+ "}
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Custom Badge Input */}
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={customBadgeInput}
+                        onChange={(e) => setCustomBadgeInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddCustomBadge();
+                          }
+                        }}
+                        placeholder="Add custom badge (e.g. Limited Edition, Bridal Pick)…"
+                        className="flex-1 px-3 py-1.5 bg-white border border-[#4A0612]/20 rounded-xs text-xs font-sans focus:outline-none focus:border-[#6B1F2E]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCustomBadge}
+                        className="px-3 py-1.5 bg-[#6B1F2E] hover:bg-[#4A0612] text-[#FCEDEA] text-xs font-sans font-medium rounded-xs transition-colors"
+                      >
+                        + Add
+                      </button>
+                    </div>
+
+                    {/* Active Badges List */}
+                    {formData.badges.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {formData.badges.map((b) => (
+                          <span
+                            key={b}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#4A0612]/10 text-[#4A0612] text-[10px] font-sans font-semibold uppercase tracking-wider rounded-xs"
+                          >
+                            <span>{b.replace(/_/g, " ")}</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleBadge(b)}
+                              className="hover:text-red-700 font-bold leading-none"
+                              title="Remove badge"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-[#1E1A1A]/50 font-sans">
+                        No badges selected.
+                      </p>
+                    )}
                   </div>
 
                   <div className="pt-4 border-t border-[#4A0612]/10 flex items-center justify-between">
